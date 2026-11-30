@@ -40,6 +40,12 @@ test('sharing to a group the caller is not a member of is rejected', async () =>
   await expect(admin.shareDraft(src.id, 'group-not-mine', 'move')).rejects.toThrow(/400|暂不支持/);
 });
 
+test('sharing a draft back into its own group is rejected', async () => {
+  const inAlpha = new ApiClient('admin', [ALPHA, BETA], ALPHA);
+  const src = await inAlpha.createDraft(`share-same-group-${Date.now()}`);
+  await expect(inAlpha.shareDraft(src.id, ALPHA)).rejects.toThrow(/409|草稿已在该群中/);
+});
+
 test('compat callers can share using their declared groups', async () => {
   // Compat users are not in UserStore, so membership comes from X-Group-Ids.
   const sharer = new ApiClient('compat-sharer', [ALPHA, BETA], ALPHA); // source drafted inside ALPHA
@@ -59,4 +65,18 @@ test('draft context menu offers Share to group', async ({ page }) => {
   await expect(share).toBeVisible();
   await share.click();
   await expect(page.locator('h3:has-text("Share"), h3:has-text("分享")')).toBeVisible();
+});
+
+test('share picker excludes the current group', async ({ page }) => {
+  await page.goto('/');
+  // Pretend the header selected group-alpha, then reload the designer.
+  await page.evaluate(() => localStorage.setItem('groupId', 'group-alpha'));
+  await page.reload();
+  await page.waitForTimeout(800);
+  const draft = page.locator('.text-gray-300.truncate').first();
+  await draft.click({ button: 'right' });
+  await page.locator('.fixed.z-50 button:has-text("Share to group"), .fixed.z-50 button:has-text("分享到群")').click();
+  const modal = page.locator('div.fixed.inset-0.z-50');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('button:has-text("group-alpha")')).toHaveCount(0);
 });

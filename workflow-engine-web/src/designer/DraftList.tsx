@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import { Sparkles, LayoutTemplate, Upload, Plus, Pencil, X, FileCode, Download, Copy, Trash2, Share2 } from 'lucide-react';
 import { useT } from '../i18n';
-import { listGroups, type GroupView } from '../api/client';
+import { listGroups, currentGroup, type GroupView } from '../api/client';
 
 interface Draft {
   id: string;
@@ -54,7 +54,11 @@ export default function DraftList({ drafts, activeId, instanceSummary,
     setDraftMenu(null);
     setShareTarget(draft);
     setShareBusy(true);
-    try { setShareGroups(await listGroups() || []); }
+    try {
+      // A draft already lives in the current space; sharing it back there is a no-op.
+      const here = currentGroup();
+      setShareGroups((await listGroups() || []).filter(g => g.group.id !== here));
+    }
     catch { setShareGroups([]); }
     finally { setShareBusy(false); }
   };

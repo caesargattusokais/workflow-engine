@@ -59,7 +59,12 @@ public class DraftController {
                 ? (stored.get().user().getGroups() != null && stored.get().user().getGroups().contains(target))
                 : com.github.wf.server.web.GroupScope.groups(request).contains(target);
         if (!member) throw GroupException.forbidden("你不是该群成员，无法分享到该群");
-        if (target.equals(source.get("_groupId"))) throw GroupException.conflict("草稿已在该群中");
+        // The draft's own group (in-memory stores) or the space it was read from
+        // (JDBC drafts do not expose _groupId) — sharing there is always a no-op.
+        if (target.equals(source.get("_groupId"))
+                || target.equals(com.github.wf.server.web.GroupScope.currentGroup(request))) {
+            throw GroupException.conflict("草稿已在该群中，无需重复分享");
+        }
         String base = String.valueOf(source.get("name"));
         String name = base + " (Shared)";
         int n = 2;
