@@ -132,7 +132,7 @@ export default function App() {
         {/* Data-sharing group selector */}
         {!!currentUser.groups?.length && (
           <select value={groupId} onChange={e => { setCurrentGroup(e.target.value); setGroupId(e.target.value); }}
-            title={lang === 'zh' ? '当前共享群（新数据归属此群）' : 'Current sharing group'}
+            title={lang === 'zh' ? '切换空间：列表只显示该群共享的数据；新数据也归属此群' : 'Switch space: lists show only this group\'s shared data; new data joins it'}
             className="mr-2 px-2 py-1 rounded-md bg-gray-800 border border-gray-700 text-[11px] text-slate-200 outline-none focus:border-blue-500">
             <option value="">{lang === 'zh' ? '私有空间' : 'Private'}</option>
             {(currentUser.groups || []).map(g => <option key={g} value={g}>{g}</option>)}
@@ -164,9 +164,11 @@ export default function App() {
         <LanguageSwitcher />
       </header>
       <main className="flex-1 overflow-hidden">
-        {tab === 'designer' && <DesignerPage onNavigate={handleNavigate} />}
-        {tab === 'monitor' && <MonitorPage initialDefId={monitorDefId} initialInstId={monitorInstId} />}
-        {tab === 'dashboard' && <Dashboard />}
+        {/* key={groupId}: remount data pages when the sharing group changes,
+            so their lists re-fetch with the new X-Group-Id scope. */}
+        {tab === 'designer' && <DesignerPage key={groupId} onNavigate={handleNavigate} />}
+        {tab === 'monitor' && <MonitorPage key={groupId} initialDefId={monitorDefId} initialInstId={monitorInstId} />}
+        {tab === 'dashboard' && <Dashboard key={groupId} />}
         {tab === 'groups' && <GroupManagePage currentUser={currentUser} onMembershipChanged={refreshMe} />}
       </main>
       {showAiConfig && (
