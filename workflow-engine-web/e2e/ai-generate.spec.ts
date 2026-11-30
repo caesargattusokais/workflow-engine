@@ -3,11 +3,13 @@ import { test, expect } from './fixtures';
 test.describe('Designer — AI flow generation', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
+    // The AI toolbar (✦) lives on the Designer page; landing is Dashboard.
+    await page.locator('header button:has-text("Designer")').first().click();
   });
 
   test('generate a flow from natural language into the canvas', async ({ page }) => {
     // Open the AI modal via the ✦ toolbar button
-    const aiButton = page.locator('button:has-text("✦")');
+    const aiButton = page.locator('button:has-text("✦")').first();
     await expect(aiButton).toBeVisible();
     await aiButton.click();
 
@@ -21,9 +23,14 @@ test.describe('Designer — AI flow generation', () => {
     await textarea.fill('请假3天内经理审批，超过3天总监审批');
     await modal.locator('button:has-text("生成"), button:has-text("Generate")').click();
 
-    // Modal closes and a draft named after the generated flow appears
-    await expect(modal).toBeHidden({ timeout: 15000 });
-    const aiDraft = page.locator('.text-gray-300.truncate', { hasText: 'AI 请假审批' });
+    // Modal closes and a draft named after the generated flow appears.
+    // The configured provider may be the instant stub or a real local LLM
+    // (e.g. qwen3:8b, ~100s). Use a generous timeout that works for both:
+    // with the stub it resolves immediately, never waiting the full duration.
+    // Accept both the stub's "AI 请假审批" and the model's own "请假审批".
+    test.setTimeout(300000);
+    await expect(modal).toBeHidden({ timeout: 240000 });
+    const aiDraft = page.locator('.text-gray-300.truncate', { hasText: '请假审批' });
     await expect(aiDraft.first()).toBeVisible({ timeout: 15000 });
 
     // Canvas shows generated nodes (start / gateway / manager / director / end)
@@ -43,6 +50,12 @@ test.describe('Designer — AI flow generation', () => {
   });
 
   test('AI config page shows status and saves settings (effective immediately)', async ({ page }) => {
+    // Remember the effective config so this test can restore it at the end.
+    // Use the API directly (X-User-Id header) — the page's cookie session may
+    // not be sent for API calls, and reset-to-env would restore stale stub-model.
+    const cfgRes = await fetch('http://localhost:8080/api/ai/config',
+      { headers: { 'X-User-Id': 'admin' } });
+    const original = cfgRes.ok ? await cfgRes.json() : {};
     // Open the config modal via the ⚙ button (title = AI 模型配置 / AI Model Configuration)
     const gear = page.locator('header button:has-text("⚙")');
     await expect(gear).toBeVisible();
@@ -71,7 +84,21 @@ test.describe('Designer — AI flow generation', () => {
       .toBeVisible({ timeout: 10000 });
     // API key now shows masked instead of "not set"
     await expect(modal.locator('span:has-text("Key: ****")').first()).toBeVisible();
-    await modal.locator('button:has-text("恢复"), button:has-text("Reset")').click();
+    // Restore the original provider instead of resetting to the env default.
+    await fetch('http://localhost:8080/api/ai/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-User-Id': 'admin' },
+      body: JSON.stringify({
+        baseUrl: original.baseUrl || 'http://host.docker.internal:9999/v1',
+        apiKey: '', model: original.model || 'qwen3:8b',
+      }),
+    });
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    // Close the config modal by clicking its Close button if still open.
+    if (await modal.isVisible().catch(() => false)) {
+      await modal.locator('button:has-text("关闭"), button:has-text("Close")').first().click()
+        .catch(async () => { await page.keyboard.press('Escape'); });
+    }
     await expect(modal).toBeHidden({ timeout: 10000 });
   });
 

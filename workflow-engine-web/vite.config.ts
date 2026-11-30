@@ -11,7 +11,9 @@ export default defineConfig({
     host: true,
     port: Number(process.env.E2E_UI_PORT || 3000),
     proxy: {
-      '/api': apiTarget,
+      // Local LLM generation takes ~100s; the dev proxy's default timeout
+      // would otherwise return 504 before the backend finishes.
+      '/api': { target: apiTarget, timeout: 600000, proxyTimeout: 600000 },
       '/ws': { target: apiTarget, ws: true }
     }
   }
