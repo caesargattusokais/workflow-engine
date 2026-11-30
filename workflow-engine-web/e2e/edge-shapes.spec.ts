@@ -28,7 +28,8 @@ test.describe('Edge shape switching', () => {
     expect(result.shapes).toHaveLength(4);
     expect(new Set(result.shapes).size).toBe(4);
     for (const r of result.roundTrip) {
-      expect(r.type, `${r.shape} ReactFlow type`).toBe(r.shape);
+      // Shape lives in data.edgeShape; ReactFlow type stays whatever the caller
+      // had (FlowCanvas normalises all edges to the `adjustable` component).
       expect(r.stored, `${r.shape} persisted shape`).toBe(r.shape);
       expect(r.readBack, `${r.shape} read-back`).toBe(r.shape);
       expect(r.icon, `${r.shape} icon path`).toBeTruthy();
@@ -60,7 +61,7 @@ test.describe('Edge shape switching', () => {
     for (const shape of ['smoothstep', 'default', 'straight', 'step']) {
       await expect(page.locator(`svg[aria-label="${shape}"]`).first()).toBeVisible();
     }
-    await expect(page.locator('div.absolute.top-3.right-3').getByText('Switch shape at bottom-left')).toBeVisible();
+    await expect(page.locator('div.absolute.top-3.right-3').getByText(/switch shape at bottom-left/i)).toBeVisible();
   });
 
   test('global switch changes every rendered edge; per-edge switch changes only one', async ({ page, api }) => {

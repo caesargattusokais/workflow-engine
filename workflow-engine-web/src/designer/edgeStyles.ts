@@ -81,7 +81,12 @@ export function getEdgeShape(
   return fallback;
 }
 
-/** Return a copy of `edge` whose ReactFlow type + persisted shape are `shape`. */
+/**
+ * Persist the visual shape in `data.edgeShape`. The ReactFlow `type` is left
+ * untouched: all designer edges use the single `adjustable` custom component,
+ * which reads the shape from data. (Older callers may pass a built-in shape
+ * name as type — FlowCanvas normalises those to `adjustable` on load.)
+ */
 export function shapeEdge<T extends { type?: string; data?: Record<string, unknown> }>(edge: T, shape: EdgeShape): T {
-  return { ...edge, type: shape, data: { ...edge.data, edgeShape: shape } };
+  return { ...edge, data: { ...edge.data, edgeShape: shape } };
 }

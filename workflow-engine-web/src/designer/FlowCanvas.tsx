@@ -7,10 +7,14 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { nodeTypes } from './nodes';
+import AdjustableEdge, { DEFAULT_BEND, type BendConfig } from './AdjustableEdge';
 import {
   EDGE_STYLES, getEdgeStyle, getEdgeMarker, styleEdgeForType,
   EDGE_SHAPES, getEdgeShape, shapeEdge, DEFAULT_EDGE_SHAPE, type EdgeShape,
 } from './edgeStyles';
+
+// Every edge uses the custom component; the shape is carried in data.edgeShape.
+const edgeTypes = { adjustable: AdjustableEdge };
 
 interface FlowCanvasProps {
   nodes: Node[];
@@ -47,6 +51,44 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     return () => window.removeEventListener('click', close);
   }, []);
 
+  // ── Edge handle drag → bend geometry ──────────────────────────
+  // AdjustableEdge emits pointer deltas in screen px; convert to flow units
+  // with the live zoom, map to the shape's parameter, and write back to data.
+  useEffect(() => {
+    type DragDetail = {
+      id: string; dx: number; dy: number;
+      base: Required<BendConfig>; shape: EdgeShape;
+    };
+    const onBendDrag = (evt: Event) => {
+      const { id, dx, dy, base, shape } = (evt as CustomEvent<DragDetail>).detail;
+      const zoom = rfInstance.current?.getZoom?.() || 1;
+      const fx = dx / zoom, fy = dy / zoom;
+      let bend: BendConfig;
+      if (shape === 'default') {
+        // Curvature grows with horizontal drag; vertical drag adds a smaller
+        // amount so either direction feels responsive on left-to-right flows.
+        const mag = Math.max(Math.abs(fx), Math.abs(fy) * 0.6);
+        bend = { curvature: clamp(base.curvature + mag / 180, 0.05, 1) };
+      } else {
+        // Offset = bend distance from endpoints; stepPosition = bend location.
+        bend = {
+          offset: clamp(base.offset + Math.abs(fx) * Math.sign(fx || 1) / 2, 8, 120),
+          stepPosition: clamp(base.stepPosition + fy / 240, 0.1, 0.9),
+        };
+      }
+      setEdges(edgesRef.current.map(e => e.id === id
+        ? { ...e, data: { ...e.data, bend: { ...base, ...bend } } } : e));
+    };
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    window.addEventListener('wf-edge-bend-drag', onBendDrag);
+    return () => window.removeEventListener('wf-edge-bend-drag', onBendDrag);
+  }, [setEdges]);
+
+  // Keep the latest edges in a ref so the window event listener above always
+  // writes onto the current graph during a continuous drag.
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
+
   // Normalize color/arrow (from semantic edgeType) AND shape (from the visual
   // edgeShape, falling back to the canvas default). Edges arrive from template
   // import, drafts and the server graph without style/type, so without this
@@ -64,25 +106,33 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
           && (cur.strokeDasharray || '') === (want.strokeDasharray || '')
           && markerColor === want.stroke;
       const wantShape = getEdgeShape(edge, defaultShape);
-      if (colorOk && edge.type === wantShape) return edge;
+      const wantClass = `react-flow__edge-${wantShape} adjustable-edge`;
+      const shapeOk = edge.type === 'adjustable' && (edge.data?.edgeShape === wantShape)
+        && edge.className === wantClass;
+      if (colorOk && shapeOk) return edge;
       changed = true;
       let next: Edge = colorOk ? edge : styleEdgeForType(edge);
-      if (next.type !== wantShape) next = shapeEdge(next, wantShape);
-      return next;
+      if (!shapeOk) next = shapeEdge(next, wantShape);
+      // Force all edges through the adjustable component (shape stays in data).
+      // Keep the built-in shape class so existing selectors/tests still work.
+      return { ...next, type: 'adjustable', className: wantClass };
     });
     if (changed) setEdges(normalized);
   }, [edges, setEdges, defaultShape]);
 
   const onConnect = useCallback((params: Connection) => {
     if (locked) return;
-    setEdges([...edges, shapeEdge({
-      ...params,
-      id: `edge_${Date.now()}`,
-      markerEnd: getEdgeMarker('direct'),
-      style: getEdgeStyle('direct'),
-      interactionWidth: 20,
-      data: { edgeType: 'direct' }
-    } as Edge, defaultShape)]);
+    setEdges([...edges, {
+      ...shapeEdge({
+        ...params,
+        id: `edge_${Date.now()}`,
+        markerEnd: getEdgeMarker('direct'),
+        style: getEdgeStyle('direct'),
+        interactionWidth: 20,
+        data: { edgeType: 'direct' }
+      } as Edge, defaultShape),
+      type: 'adjustable',
+    }]);
   }, [edges, setEdges, locked, defaultShape]);
 
   const onReconnect = useCallback((oldEdge: Edge, newConnection: Connection) => {
@@ -162,6 +212,13 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     setMenu(null);
   }, [edges, setEdges]);
 
+  /** Remove per-edge geometry overrides — back to the shape's default. */
+  const resetBend = useCallback((edgeId: string) => {
+    setEdges(edges.map(e => e.id === edgeId
+      ? { ...e, data: { ...e.data, bend: undefined } } : e));
+    setMenu(null);
+  }, [edges, setEdges]);
+
   // Apply a shape to one edge, or to every edge (also becomes the new default
   // for edges drawn afterwards). Shape is persisted in data for draft reload.
   const applyShape = useCallback((shape: EdgeShape, edgeId?: string) => {
@@ -204,6 +261,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         nodesDraggable={!locked}
         nodesConnectable={!locked}
@@ -215,7 +273,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         deleteKeyCode={['Backspace', 'Delete']}
         multiSelectionKeyCode="Shift"
         defaultEdgeOptions={{
-          type: defaultShape,
+          type: 'adjustable',
           style: getEdgeStyle('direct'),
           markerEnd: getEdgeMarker('direct'),
           interactionWidth: 20,
@@ -263,7 +321,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
           })}
         </div>
         <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70">
-          {lang === 'zh' ? '左下角切换线型' : 'Switch shape at bottom-left'}
+          {lang === 'zh' ? '选中连线可拖圆点调曲率 · 左下角切换线型' : 'Select edge → drag dot to adjust · switch shape at bottom-left'}
         </div>
       </div>
 
@@ -397,6 +455,12 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
                   </button>
                 ))}
               </div>
+              {(edge?.data as any)?.bend && (
+                <button onClick={() => resetBend(menu.edgeId!)}
+                  className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-700 hover:text-white transition-colors">
+                  {lang === 'zh' ? '↺ 重置线形调整' : '↺ Reset shape adjustment'}
+                </button>
+              )}
               {needsExpr && (
                 <div className="px-3 py-1" onClick={e => e.stopPropagation()}>
                   <input className="w-full bg-gray-900/70 border border-gray-700 rounded-md px-2 py-1 text-gray-200 text-xs mt-1"
