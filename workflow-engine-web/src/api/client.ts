@@ -263,8 +263,19 @@ export function createGroup(id: string, name: string, description: string) {
   return apiPost('/groups', { id, name, description }) as Promise<GroupInfo>;
 }
 export function deleteGroup(id: string) { return apiDelete(`/groups/${encodeURIComponent(id)}`); }
-export function addGroupMember(id: string, username: string) {
-  return apiPost(`/groups/${encodeURIComponent(id)}/members`, { username });
+export function inviteGroupMember(id: string, username: string) {
+  return apiPost(`/groups/${encodeURIComponent(id)}/invite`, { username });
+}
+export interface GroupInvitation { id: string; groupId: string; groupName: string; inviter: string; createdAt: number }
+export function listMyInvitations() { return apiGet('/groups/invitations/mine') as Promise<GroupInvitation[]>; }
+export function acceptInvitation(inviteId: string) {
+  return apiPost(`/groups/invitations/${encodeURIComponent(inviteId)}/accept`);
+}
+export function rejectInvitation(inviteId: string) {
+  return apiPost(`/groups/invitations/${encodeURIComponent(inviteId)}/reject`);
+}
+export function cancelInvitation(inviteId: string) {
+  return apiDelete(`/groups/invitations/${encodeURIComponent(inviteId)}`);
 }
 export function removeGroupMember(id: string, username: string) {
   return apiDelete(`/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(username)}`);

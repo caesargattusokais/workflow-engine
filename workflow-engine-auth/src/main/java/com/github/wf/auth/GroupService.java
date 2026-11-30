@@ -15,14 +15,16 @@ import java.util.Set;
  * <ul>
  *   <li>Any signed-in user: create a group and become its first group admin.</li>
  *   <li>Creator or global ADMIN: delete a group once it is empty (no members/data).</li>
- *   <li>Group admin or global ADMIN: add members directly (no consent needed),
- *       remove ordinary members, and appoint/revoke group admins — a group must
- *       always keep at least one admin.</li>
+ *   <li>Group admin or global ADMIN: invite members (the target keeps the right
+ *       to refuse — joining requires an explicit accept), remove ordinary
+ *       members, and appoint/revoke group admins — a group must always keep
+ *       at least one admin. Appointing requires the target to be a member.</li>
  *   <li>Member: see the group and its members, leave voluntarily.</li>
  * </ul>
  *
  * <p>Membership lives in {@link UserStore}; group metadata lives in
- * {@link GroupStore}. This service keeps the two consistent.
+ * {@link GroupStore}; pending invitations live in {@link InvitationStore}.
+ * This service keeps the three consistent.
  */
 public class GroupService {
 
@@ -32,16 +34,21 @@ public class GroupService {
     private final UserStore users;
     private final GroupStore groups;
     private final GroupUsageChecker usage;
+    private final InvitationStore invitations;
 
-    public GroupService(UserStore users, GroupStore groups, GroupUsageChecker usage) {
+    public GroupService(UserStore users, GroupStore groups, GroupUsageChecker usage,
+                        InvitationStore invitations) {
         this.users = users;
         this.groups = groups;
         this.usage = usage;
+        this.invitations = invitations;
     }
 
     public record GroupView(GroupInfo group, int memberCount, boolean member, boolean groupAdmin) {}
     public record MemberView(String username, String displayName, boolean groupAdmin) {}
     public record CandidateView(String username, String displayName) {}
+    /** A pending invitation as seen by the invited user. */
+    public record InviteView(String id, String groupId, String groupName, String inviter, long createdAt) {}
 
     /** Accounts available for group membership. Deliberately minimal: no roles or hashes. */
     public List<CandidateView> listCandidates(AuthUser actor) {
@@ -127,19 +134,89 @@ public class GroupService {
             throw GroupException.conflict("群内仍有实例、定义或草稿，无法删除");
         }
         groups.delete(id);
+        invitations.deleteByGroup(id); // no dangling invites to a deleted group
     }
 
-    // ── Membership (group admin or global ADMIN) ─────────────────────────
+    // ── Membership (invite-based: the target keeps the right to refuse) ───
 
-    public void addMember(AuthUser actor, String groupId, String username) {
+    /** Create a pending invitation. Joining happens only on the target's accept. */
+    public void invite(AuthUser actor, String groupId, String username) {
         String id = normalize(groupId);
         requireGroupAdmin(actor, id);
+        if (groups.find(id).isEmpty()) throw GroupException.notFound("群不存在: " + id);
         String target = normalizeUser(username);
         Stored targetUser = requireUser(target);
-        List<String> gs = new ArrayList<>(targetUser.user().getGroups());
-        if (lower(gs).contains(id)) return; // idempotent
-        gs.add(id);
-        update(target, gs, targetUser.user().getAdminGroups());
+        if (lower(targetUser.user().getGroups()).contains(id)
+                || lower(targetUser.user().getAdminGroups()).contains(id)) {
+            throw GroupException.conflict("对方已经是群成员: " + target);
+        }
+        if (invitations.findPending(id, target).isPresent()) {
+            throw GroupException.conflict("已存在待处理的邀请，等待对方处理");
+        }
+        invitations.create(new GroupInvitation(java.util.UUID.randomUUID().toString(),
+                id, normalizeUser(actor.getUsername()), target, System.currentTimeMillis(),
+                GroupInvitation.PENDING));
+    }
+
+    /** Pending invitations addressed to the current user. */
+    public List<InviteView> myInvitations(AuthUser actor) {
+        requireAuthenticated(actor);
+        List<InviteView> out = new ArrayList<>();
+        for (GroupInvitation inv : invitations.listPendingByTarget(actor.getUsername())) {
+            String groupName = groups.find(inv.groupId()).map(GroupInfo::name).orElse(inv.groupId());
+            out.add(new InviteView(inv.id(), inv.groupId(), groupName, inv.inviter(), inv.createdAt()));
+        }
+        return out;
+    }
+
+    /** The invited user joins the group. Only the target may accept. */
+    public void acceptInvitation(AuthUser actor, String inviteId) {
+        GroupInvitation inv = requireOwnPendingInvitation(actor, inviteId);
+        String id = inv.groupId();
+        if (groups.find(id).isEmpty()) {
+            invitations.updateStatus(inv.id(), GroupInvitation.CANCELLED);
+            throw GroupException.notFound("群不存在或已被删除: " + id);
+        }
+        Stored target = requireUser(actor.getUsername());
+        List<String> gs = new ArrayList<>(lower(target.user().getGroups()));
+        if (!gs.contains(id)) gs.add(id);
+        update(actor.getUsername(), gs, target.user().getAdminGroups());
+        invitations.updateStatus(inv.id(), GroupInvitation.ACCEPTED);
+    }
+
+    /** The invited user refuses. Only the target may reject. */
+    public void rejectInvitation(AuthUser actor, String inviteId) {
+        GroupInvitation inv = requireOwnPendingInvitation(actor, inviteId);
+        invitations.updateStatus(inv.id(), GroupInvitation.REJECTED);
+    }
+
+    /** The inviter (or a group admin / global ADMIN) withdraws a pending invitation. */
+    public void cancelInvitation(AuthUser actor, String inviteId) {
+        requireAuthenticated(actor);
+        GroupInvitation inv = invitations.find(inviteId)
+                .orElseThrow(() -> GroupException.notFound("邀请不存在: " + inviteId));
+        if (!GroupInvitation.PENDING.equals(inv.status())) {
+            throw GroupException.conflict("邀请已处理，无法撤销");
+        }
+        boolean groupAdmin = isGroupAdmin(actor, inv.groupId());
+        boolean inviter = normalizeUser(actor.getUsername()).equals(inv.inviter());
+        if (!inviter && !groupAdmin) {
+            throw GroupException.forbidden("只有邀请人或群管理员可以撤销邀请");
+        }
+        invitations.updateStatus(inv.id(), GroupInvitation.CANCELLED);
+    }
+
+    private GroupInvitation requireOwnPendingInvitation(AuthUser actor, String inviteId) {
+        requireAuthenticated(actor);
+        GroupInvitation inv = invitations.find(inviteId)
+                .orElseThrow(() -> GroupException.notFound("邀请不存在: " + inviteId));
+        if (!normalizeUser(actor.getUsername()).equals(inv.target())) {
+            throw GroupException.forbidden("只能处理发给自己的邀请");
+        }
+        if (!GroupInvitation.PENDING.equals(inv.status())) {
+            throw GroupException.conflict("邀请已被处理");
+        }
+        return inv;
     }
 
     public void removeMember(AuthUser actor, String groupId, String username) {
@@ -185,7 +262,11 @@ public class GroupService {
         List<String> gs = new ArrayList<>(lower(targetUser.user().getGroups()));
         List<String> ag = new ArrayList<>(lower(targetUser.user().getAdminGroups()));
         if (admin) {
-            if (!gs.contains(id)) gs.add(id);
+            // Appointing must not bypass the invite flow: only existing members
+            // can be promoted, so nobody is pulled into a group without consent.
+            if (!gs.contains(id)) {
+                throw GroupException.conflict("对方不在群内，请先邀请对方加入群");
+            }
             if (!ag.contains(id)) ag.add(id);
         } else {
             if (!ag.contains(id)) return; // not an admin of this group — nothing to revoke

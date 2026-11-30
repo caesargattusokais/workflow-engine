@@ -19,7 +19,7 @@ public class GroupController {
     }
 
     public record CreateGroupRequest(String id, String name, String description) {}
-    public record AddMemberRequest(String username) {}
+    public record InviteRequest(String username) {}
     public record SetAdminRequest(String username, boolean admin) {}
 
     @GetMapping
@@ -30,6 +30,32 @@ public class GroupController {
     @GetMapping("/candidates")
     public List<GroupService.CandidateView> candidates(HttpServletRequest request) {
         return service.listCandidates(actor(request));
+    }
+
+    @GetMapping("/invitations/mine")
+    public List<GroupService.InviteView> myInvitations(HttpServletRequest request) {
+        return service.myInvitations(actor(request));
+    }
+
+    @PostMapping("/invitations/{inviteId}/accept")
+    public Map<String, Object> acceptInvitation(@PathVariable("inviteId") String inviteId,
+                                                HttpServletRequest request) {
+        service.acceptInvitation(actor(request), inviteId);
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/invitations/{inviteId}/reject")
+    public Map<String, Object> rejectInvitation(@PathVariable("inviteId") String inviteId,
+                                                HttpServletRequest request) {
+        service.rejectInvitation(actor(request), inviteId);
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/invitations/{inviteId}")
+    public Map<String, Object> cancelInvitation(@PathVariable("inviteId") String inviteId,
+                                                HttpServletRequest request) {
+        service.cancelInvitation(actor(request), inviteId);
+        return Map.of("ok", true);
     }
 
     @GetMapping("/{id}/members")
@@ -48,10 +74,10 @@ public class GroupController {
         return Map.of("ok", true);
     }
 
-    @PostMapping("/{id}/members")
-    public Map<String, Object> addMember(@PathVariable("id") String id, @RequestBody AddMemberRequest req,
-                                         HttpServletRequest request) {
-        service.addMember(actor(request), id, req.username());
+    @PostMapping("/{id}/invite")
+    public Map<String, Object> invite(@PathVariable("id") String id, @RequestBody InviteRequest req,
+                                      HttpServletRequest request) {
+        service.invite(actor(request), id, req.username());
         return Map.of("ok", true);
     }
 

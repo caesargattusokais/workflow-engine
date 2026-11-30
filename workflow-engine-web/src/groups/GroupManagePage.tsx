@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Users, Plus, Trash2, Shield, UserMinus, LogOut, RefreshCw, ChevronDown } from 'lucide-react';
+import { Users, Plus, Trash2, Shield, UserMinus, LogOut, RefreshCw, ChevronDown, MailCheck } from 'lucide-react';
 import { useT } from '../i18n';
 import { showToast } from '../api/toast';
 import {
   listGroups, listGroupMembers, listGroupCandidates, createGroup, deleteGroup,
-  addGroupMember, removeGroupMember, leaveGroup, setGroupAdmin,
-  type GroupView, type GroupMember, type LoginUser,
+  inviteGroupMember, removeGroupMember, leaveGroup, setGroupAdmin,
+  listMyInvitations, acceptInvitation, rejectInvitation,
+  type GroupView, type GroupMember, type GroupInvitation, type LoginUser,
 } from '../api/client';
 
 interface Props {
@@ -19,6 +20,7 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
   const isGlobalAdmin = (currentUser.roles || []).some(r => r.toLowerCase() === 'admin');
   const [groups, setGroups] = useState<GroupView[]>([]);
   const [candidates, setCandidates] = useState<{ username: string; displayName: string }[]>([]);
+  const [invites, setInvites] = useState<GroupInvitation[]>([]);
   const [members, setMembers] = useState<Record<string, GroupMember[]>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [newId, setNewId] = useState('');
@@ -29,9 +31,10 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
 
   const load = useCallback(async () => {
     try {
-      const [gs, cs] = await Promise.all([listGroups(), listGroupCandidates()]);
+      const [gs, cs, invs] = await Promise.all([listGroups(), listGroupCandidates(), listMyInvitations()]);
       setGroups(gs || []);
       setCandidates(cs || []);
+      setInvites(invs || []);
     } catch (e) {
       showToast(`${t.groups.loadFailed}: ${e}`, 'error');
     }
@@ -94,6 +97,32 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
             <RefreshCw size={13} />{t.groups.refresh}
           </button>
         </div>
+
+        {/* Pending invitations addressed to me — joining always needs my consent */}
+        {invites.length > 0 && (
+          <div className="mb-5 rounded-lg border border-blue-700/60 bg-blue-950/40 p-4">
+            <h2 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+              <MailCheck size={14} className="text-blue-400" />{t.groups.pendingInvites}
+            </h2>
+            <div className="space-y-2">
+              {invites.map(inv => (
+                <div key={inv.id} className="flex items-center gap-2 px-3 py-2 rounded bg-gray-800/70 text-xs">
+                  <span className="flex-1 text-slate-200">
+                    {t.groups.invitedYou.replace('{inviter}', inv.inviter).replace('{group}', inv.groupName || inv.groupId)}
+                  </span>
+                  <button disabled={busy} onClick={() => run(() => acceptInvitation(inv.id), t.groups.inviteAccepted)}
+                    className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-medium">
+                    {t.groups.accept}
+                  </button>
+                  <button disabled={busy} onClick={() => run(() => rejectInvitation(inv.id), t.groups.inviteRejected)}
+                    className="px-2.5 py-1 rounded bg-gray-700 hover:bg-gray-600 text-xs">
+                    {t.groups.reject}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Any signed-in user can create a group and becomes its first admin */}
         <div className="mb-5 rounded-lg border border-gray-700 bg-gray-850/60 p-4">
@@ -158,9 +187,9 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
                           <option value="">{t.groups.selectUser}</option>
                           {candidates.map(c => <option key={c.username} value={c.username}>{c.displayName} ({c.username})</option>)}
                         </select>
-                        <button disabled={busy || !chosen} onClick={() => run(() => addGroupMember(g.group.id, chosen), t.groups.memberAdded)}
+                        <button disabled={busy || !chosen} onClick={() => run(() => inviteGroupMember(g.group.id, chosen), t.groups.inviteSent)}
                           className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-xs">
-                          {t.groups.add}
+                          {t.groups.invite}
                         </button>
                       </div>
                     )}

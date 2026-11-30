@@ -69,31 +69,49 @@ test('group admin manages members; members can only leave', async () => {
 
   expect((await admin.post('/api/groups', { data: { id, name: 'Lifecycle' } })).status()).toBe(201);
 
-  // A populated group cannot be deleted.
-  expect((await admin.post(`/api/groups/${id}/members`, { data: { username: gm } })).status()).toBe(200);
+  // A populated group cannot be deleted: invite gm, gm accepts.
+  expect((await admin.post(`/api/groups/${id}/invite`, { data: { username: gm } })).status()).toBe(200);
+  const gmApi = await api(await login(anon, gm));
+  const earlyInvs: any[] = await (await gmApi.get('/api/groups/invitations/mine')).json();
+  expect((await gmApi.post(`/api/groups/invitations/${earlyInvs.find(i => i.groupId === id).id}/accept`)).status()).toBe(200);
   expect((await admin.delete(`/api/groups/${id}`)).status()).toBe(409);
 
-  // Appoint a group admin — this also joins the group.
+  // Appoint a group admin — only existing members can be promoted.
   expect((await admin.put(`/api/groups/${id}/admin`, { data: { username: gm, admin: true } })).status()).toBe(200);
-  const gmToken = await login(anon, gm);
-  const gmApi = await api(gmToken);
-  const gmView = await (await gmApi.get('/api/groups')).json();
-  expect(gmView.find((v: any) => v.group.id === id)?.groupAdmin).toBe(true);
+  const gmView: any[] = await (await gmApi.get('/api/groups')).json();
+  expect(gmView.find(v => v.group.id === id)?.groupAdmin).toBe(true);
 
-  // Group admin can add members directly (no consent needed) and appoint
-  // another group admin — appointing is no longer a global-admin-only operation.
-  expect((await gmApi.post(`/api/groups/${id}/members`, { data: { username: mem } })).status()).toBe(200);
-  expect((await gmApi.put(`/api/groups/${id}/admin`, { data: { username: mem, admin: true } })).status()).toBe(200);
+  // Group admin invites; duplicate pending invitation is rejected.
+  expect((await gmApi.post(`/api/groups/${id}/invite`, { data: { username: mem } })).status()).toBe(200);
+  expect((await gmApi.post(`/api/groups/${id}/invite`, { data: { username: mem } })).status()).toBe(409);
+  // Appointing a non-member must not bypass the invite flow.
+  expect((await gmApi.put(`/api/groups/${id}/admin`, { data: { username: mem, admin: true } })).status()).toBe(409);
 
   const memToken = await login(anon, mem);
   const memApi = await api(memToken);
-  // The newly appointed admin can also pull people in directly.
-  expect((await memApi.post(`/api/groups/${id}/members`, { data: { username: outsider } })).status()).toBe(200);
+  const memInvites: any[] = await (await memApi.get('/api/groups/invitations/mine')).json();
+  expect(memInvites.find(i => i.groupId === id).inviter).toBe(gm);
+  expect((await memApi.post(`/api/groups/invitations/${memInvites.find(i => i.groupId === id).id}/accept`)).status()).toBe(200);
+  expect((await gmApi.put(`/api/groups/${id}/admin`, { data: { username: mem, admin: true } })).status()).toBe(200);
 
   const outToken = await login(anon, outsider);
   const outApi = await api(outToken);
+  // The newly appointed admin can invite too — but the target keeps the right to refuse.
+  expect((await memApi.post(`/api/groups/${id}/invite`, { data: { username: outsider } })).status()).toBe(200);
+  const outInvites: any[] = await (await outApi.get('/api/groups/invitations/mine')).json();
+  const firstInvite = outInvites.find(i => i.groupId === id).id;
+  expect(firstInvite).toBeTruthy();
+  expect((await outApi.post(`/api/groups/invitations/${firstInvite}/reject`)).status()).toBe(200);
+  // Rejected: not a member, and the group is invisible to them.
+  const mineOut: any[] = await (await outApi.get('/api/groups')).json();
+  expect(mineOut.some((g: any) => g.group.id === id)).toBe(false);
+  // Re-invite after a rejection is allowed; this time the target accepts.
+  expect((await memApi.post(`/api/groups/${id}/invite`, { data: { username: outsider } })).status()).toBe(200);
+  const reInvites: any[] = await (await outApi.get('/api/groups/invitations/mine')).json();
+  expect((await outApi.post(`/api/groups/invitations/${reInvites.find(i => i.groupId === id).id}/accept`)).status()).toBe(200);
+
   // An ordinary member still cannot manage members.
-  expect((await outApi.post(`/api/groups/${id}/members`, { data: { username: mem } })).status()).toBe(403);
+  expect((await outApi.post(`/api/groups/${id}/invite`, { data: { username: mem } })).status()).toBe(403);
 
   // A group admin cannot remove another group admin — demote first.
   expect((await gmApi.delete(`/api/groups/${id}/members/${mem}`)).status()).toBe(403);
@@ -122,9 +140,11 @@ test('group visibility is scoped to members', async () => {
   const outsider = `viso${Date.now().toString(36)}`;
   for (const u of [user, outsider]) await register(anon, u);
   await admin.post('/api/groups', { data: { id, name: 'Visibility' } });
-  await admin.post(`/api/groups/${id}/members`, { data: { username: user } });
-
+  await admin.post(`/api/groups/${id}/invite`, { data: { username: user } });
   const userApi = await api(await login(anon, user));
+  const invites: any[] = await (await userApi.get('/api/groups/invitations/mine')).json();
+  expect((await userApi.post(`/api/groups/invitations/${invites.find(i => i.groupId === id).id}/accept`)).status()).toBe(200);
+
   const outsiderApi = await api(await login(anon, outsider));
   const mine = await (await userApi.get('/api/groups')).json();
   expect(mine.some((g: any) => g.group.id === id)).toBe(true);

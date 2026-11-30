@@ -51,10 +51,22 @@ public class AuthAutoConfiguration {
     }
 
     @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(InvitationStore.class)
+    public InvitationStore invitationStore(UserStore userStore,
+                                           ObjectProvider<javax.sql.DataSource> dataSource) {
+        // Match the user-store flavour, same as groupStore above.
+        if (userStore instanceof JdbcUserStore && dataSource.getIfAvailable() != null) {
+            return new JdbcInvitationStore(new org.springframework.jdbc.core.JdbcTemplate(dataSource.getObject()));
+        }
+        return new InMemoryInvitationStore();
+    }
+
+    @Bean
     @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(GroupService.class)
     public GroupService groupService(UserStore userStore, GroupStore groupStore,
+                                     InvitationStore invitationStore,
                                      ObjectProvider<GroupUsageChecker> usageChecker) {
-        return new GroupService(userStore, groupStore, usageChecker.getIfAvailable());
+        return new GroupService(userStore, groupStore, usageChecker.getIfAvailable(), invitationStore);
     }
 
     @Bean
