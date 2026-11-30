@@ -88,6 +88,9 @@ export class ApiClient {
   listDrafts(page = 1, size = 10) { return this.request('GET', `/drafts?page=${page}&size=${size}`); }
   getDraft(id: string) { return this.request('GET', `/drafts/${id}`); }
   createDraft(name: string) { return this.request('POST', '/drafts', { name, nodes: [], edges: [] }); }
+  shareDraft(id: string, groupId: string, mode = 'copy') {
+    return this.request('POST', `/drafts/${id}/share`, { groupId, mode });
+  }
   updateDraft(id: string, data: Record<string, unknown>) { return this.request('PUT', `/drafts/${id}`, data); }
   deleteDraft(id: string) { return this.request('DELETE', `/drafts/${id}`); }
   copyDraft(id: string) { return this.request('POST', `/drafts/${id}/copy`); }

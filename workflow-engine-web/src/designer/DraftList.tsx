@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Node, Edge } from '@xyflow/react';
-import { Sparkles, LayoutTemplate, Upload, Plus, Pencil, X, FileCode, Download, Copy, Trash2 } from 'lucide-react';
+import { Sparkles, LayoutTemplate, Upload, Plus, Pencil, X, FileCode, Download, Copy, Trash2, Share2 } from 'lucide-react';
 import { useT } from '../i18n';
+import { listGroups, type GroupView } from '../api/client';
 
 interface Draft {
   id: string;
@@ -16,7 +17,7 @@ interface Draft {
 export default function DraftList({ drafts, activeId, instanceSummary,
     draftHasMore, draftLoading, draftPage,
     onSwitch, onNew, onImport, onLoadTemplates, onAiGenerate, onLoadMore, onLoadPage,
-    onViewYaml, onDownloadYaml, onCopy, onRename, onDelete }: {
+    onViewYaml, onDownloadYaml, onCopy, onShare, onRename, onDelete }: {
   drafts: Draft[];
   activeId: string | null;
   instanceSummary: Record<string, { running: number, total: number }>;
@@ -33,17 +34,30 @@ export default function DraftList({ drafts, activeId, instanceSummary,
   onViewYaml: (draft: Draft) => void;
   onDownloadYaml: (draft: Draft) => void;
   onCopy: (id: string) => void;
+  onShare: (id: string, groupId: string) => void;
   onRename: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
   const { t } = useT();
   const [draftMenu, setDraftMenu] = useState<{x:number;y:number;draft:Draft}|null>(null);
+  const [shareTarget, setShareTarget] = useState<Draft|null>(null);
+  const [shareGroups, setShareGroups] = useState<GroupView[]>([]);
+  const [shareBusy, setShareBusy] = useState(false);
 
   useEffect(() => {
     const close = () => setDraftMenu(null);
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, []);
+
+  const openShare = async (draft: Draft) => {
+    setDraftMenu(null);
+    setShareTarget(draft);
+    setShareBusy(true);
+    try { setShareGroups(await listGroups() || []); }
+    catch { setShareGroups([]); }
+    finally { setShareBusy(false); }
+  };
 
   return (
     <div className="w-52 shrink-0 bg-gray-850 border-r border-gray-700/70 flex flex-col">
@@ -154,6 +168,10 @@ export default function DraftList({ drafts, activeId, instanceSummary,
             className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
             <Copy size={13} /> {t.designer.copy}
           </button>
+          <button onClick={() => openShare(draftMenu.draft)}
+            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+            <Share2 size={13} /> {t.designer.shareToGroup}
+          </button>
           <button onClick={() => { onRename(draftMenu.draft.id); setDraftMenu(null); }}
             className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
             <Pencil size={13} /> {t.designer.rename}
@@ -162,6 +180,36 @@ export default function DraftList({ drafts, activeId, instanceSummary,
             className="w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-gray-700 flex items-center gap-2">
             <Trash2 size={13} /> {t.designer.delete}
           </button>
+        </div>
+      )}
+      {shareTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setShareTarget(null)}>
+          <div className="w-80 bg-gray-800 border border-gray-700 rounded-lg shadow-popover p-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-semibold text-gray-100 truncate">
+                {t.designer.shareGroupTitle.replace('{name}', shareTarget.name)}
+              </h3>
+              <button onClick={() => setShareTarget(null)} className="text-gray-500 hover:text-gray-200" aria-label="close">
+                <X size={15} />
+              </button>
+            </div>
+            <p className="text-[11px] text-gray-500 mb-3 leading-relaxed">{t.designer.shareGroupHint}</p>
+            <div className="max-h-64 overflow-y-auto space-y-1">
+              {shareBusy && <div className="text-xs text-gray-500 py-2">{t.dashboard.loading}</div>}
+              {!shareBusy && shareGroups.length === 0 && (
+                <div className="text-xs text-gray-500 py-2">{t.designer.noShareGroups}</div>
+              )}
+              {!shareBusy && shareGroups.map(g => (
+                <button key={g.group.id}
+                  onClick={() => { onShare(shareTarget.id, g.group.id); setShareTarget(null); }}
+                  className="w-full text-left px-3 py-2 rounded bg-gray-750 hover:bg-gray-700 text-xs text-gray-200 flex items-center gap-2">
+                  <Share2 size={12} className="text-blue-400" />
+                  <span className="flex-1 truncate">{g.group.name}</span>
+                  <span className="text-[10px] text-gray-600 truncate max-w-[100px]">{g.group.id}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

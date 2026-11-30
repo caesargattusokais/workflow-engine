@@ -1,5 +1,7 @@
 package com.github.wf.server.controller;
 
+import com.github.wf.auth.GroupException;
+import com.github.wf.auth.UserStore;
 import com.github.wf.memory.DraftRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -7,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -18,9 +21,50 @@ import java.util.*;
 public class DraftController {
 
     private final DraftRepository repo;
+    private final UserStore users;
 
-    public DraftController(DraftRepository repo) {
+    public DraftController(DraftRepository repo, UserStore users) {
         this.repo = repo;
+        this.users = users;
+    }
+
+    @ExceptionHandler(GroupException.class)
+    public ResponseEntity<Map<String, String>> groupError(GroupException e) {
+        return ResponseEntity.status(e.status()).body(Map.of("error", e.getMessage()));
+    }
+
+    /** Share the draft into a group the caller belongs to. Copy is the only
+     *  mode for now; the wire format keeps a mode field for future move/link. */
+    @PostMapping("/{id}/share")
+    @Operation(summary = "Share a draft to a group",
+            description = "Copy this draft into one of the caller's groups, leaving the original untouched")
+    public Map<String, Object> share(
+            @Parameter(description = "User ID for multi-tenant isolation", required = true)
+            @RequestHeader("X-User-Id") String userId,
+            jakarta.servlet.http.HttpServletRequest request,
+            @Parameter(description = "Source draft ID") @PathVariable("id") String id,
+            @RequestBody Map<String, Object> body) {
+        var source = repo.findVisibleById(userId, com.github.wf.server.web.GroupScope.groups(request), id);
+        if (source == null) throw new com.github.wf.server.web.NotFoundException("Not found: " + id);
+        Object targetValue = body.get("groupId");
+        String target = targetValue == null ? null : targetValue.toString().trim();
+        if (target == null || target.isEmpty()) throw GroupException.badRequest("请选择要分享到的群");
+        String mode = String.valueOf(body.getOrDefault("mode", "copy"));
+        if (!"copy".equals(mode)) throw GroupException.badRequest("暂不支持的分享方式: " + mode);
+        var stored = users.findByUsername(userId);
+        // Registered principals: membership comes from the store (clients cannot
+        // spoof it). Compat callers without a stored account declare their own
+        // groups via X-Group-Ids, as everywhere else in compat mode.
+        boolean member = stored.isPresent()
+                ? (stored.get().user().getGroups() != null && stored.get().user().getGroups().contains(target))
+                : com.github.wf.server.web.GroupScope.groups(request).contains(target);
+        if (!member) throw GroupException.forbidden("你不是该群成员，无法分享到该群");
+        if (target.equals(source.get("_groupId"))) throw GroupException.conflict("草稿已在该群中");
+        String base = String.valueOf(source.get("name"));
+        String name = base + " (Shared)";
+        int n = 2;
+        while (repo.nameExists(userId, name, null)) name = base + " (Shared " + n++ + ")";
+        return repo.copy(userId, target, id, name);
     }
 
     private void validateName(String userId, String name, String excludeId) {

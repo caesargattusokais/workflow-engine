@@ -7,7 +7,7 @@ import PropertyPanel from './PropertyPanel';
 import DraftList from './DraftList';
 import TemplateBrowser from './TemplateBrowser';
 import AiGenerateModal from './AiGenerateModal';
-import { deployDefinition, listDrafts, createDraft, updateDraft, deleteDraft as removeDraft, getDraft, startInstance, copyDraft, importDraft, fetchInstanceSummary, generateFlow } from '../api/client';
+import { deployDefinition, listDrafts, createDraft, updateDraft, deleteDraft as removeDraft, getDraft, startInstance, copyDraft, shareDraft, importDraft, fetchInstanceSummary, generateFlow } from '../api/client';
 import { showToast } from '../api/toast';
 import { graphToYaml } from './graphToYaml';
 import { yamlToGraph } from './yamlToGraph';
@@ -235,6 +235,15 @@ export default function DesignerPage({ onNavigate }: { onNavigate?: (t: 'designe
       setDrafts(prev => [...prev, { ...copy, nodes: copy.nodes || [], edges: copy.edges || [] }]);
       setToast(`${t.designer.copied}${copy.name}`);
     } catch (e: any) { showToast(e.message || t.designer.saveFailed, 'error'); }
+  };
+
+  const shareDraftAction = async (id: string, groupId: string) => {
+    try {
+      const copy = await shareDraft(id, groupId);
+      // The copy lives in the target group, so it is not in the current list;
+      // just surface its name so the user knows where to find it.
+      setToast(`${t.designer.sharedToGroup.replace('{name}', groupId)}${copy.name || ''}`);
+    } catch (e: any) { showToast(e.message || t.designer.shareFailed, 'error'); }
   };
 
   const downloadYaml = (draft: Draft) => {
@@ -504,6 +513,7 @@ export default function DesignerPage({ onNavigate }: { onNavigate?: (t: 'designe
           onViewYaml={showYamlFor}
           onDownloadYaml={downloadYaml}
           onCopy={copyDraftAction}
+          onShare={shareDraftAction}
           onRename={renameDraft}
           onDelete={delDraft}
         />
