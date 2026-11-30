@@ -33,18 +33,25 @@ public class InMemoryDraftRepository implements DraftRepository {
         drafts.add(d); return d;
     }
     public Map<String, Object> copy(String userId, String originalId, String newName) {
+        return copy(userId, null, originalId, newName);
+    }
+    @Override
+    public Map<String, Object> copy(String userId, String groupId, String originalId, String newName) {
         var orig = findById(userId, originalId);
         Map<String, Object> d = new LinkedHashMap<>(orig);
         d.put("id", UUID.randomUUID().toString().substring(0, 8));
-        // JdbcDraftRepository.copy() inserts with no group_id — copies stay private.
-        d.put("_groupId", null);
+        d.put("_groupId", groupId);
         d.put("name", newName); d.put("version", 1); d.put("createdAt", System.currentTimeMillis());
         drafts.add(d); return d;
     }
     public Map<String, Object> importDraft(String userId, String name, List<?> nodes, List<?> edges) {
+        return importDraft(userId, null, name, nodes, edges);
+    }
+    @Override
+    public Map<String, Object> importDraft(String userId, String groupId, String name, List<?> nodes, List<?> edges) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("id", UUID.randomUUID().toString().substring(0, 8));
-        d.put("_userId", userId); d.put("_groupId", null); d.put("name", name);
+        d.put("_userId", userId); d.put("_groupId", groupId); d.put("name", name);
         d.put("nodes", nodes); d.put("edges", edges);
         d.put("version", 1); d.put("createdAt", System.currentTimeMillis());
         drafts.add(d); return d;

@@ -22,6 +22,10 @@ public interface DraftRepository {
 
     // ── Group sharing ────────────────────────────────────────────────────
     default Map<String, Object> create(String userId, String groupId, String name) { return create(userId, name); }
+    /** Group-aware copy: the duplicate joins the same sharing scope as the creation call. */
+    default Map<String, Object> copy(String userId, String groupId, String originalId, String newName) { return copy(userId, originalId, newName); }
+    /** Group-aware import: imported drafts must not silently stay private. */
+    default Map<String, Object> importDraft(String userId, String groupId, String name, List<?> nodes, List<?> edges) { return importDraft(userId, name, nodes, edges); }
     default List<Map<String, Object>> listVisible(String userId, List<String> groupIds) { return listByUser(userId); }
     default List<Map<String, Object>> listVisiblePaginated(String userId, List<String> groupIds, int page, int size) {
         return listVisible(userId, groupIds).stream().skip((long)(page-1)*size).limit(size).toList();

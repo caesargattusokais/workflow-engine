@@ -45,25 +45,37 @@ public class JdbcDraftRepository implements DraftRepository {
         return d;
     }
 
+    /** Legacy copy without a group stamp — kept for callers that predate group sharing. */
     public Map<String, Object> copy(String userId, String originalId, String newName) {
+        return copy(userId, null, originalId, newName);
+    }
+
+    @Override
+    public Map<String, Object> copy(String userId, String groupId, String originalId, String newName) {
         var original = findById(userId, originalId);
         String id = UUID.randomUUID().toString().substring(0, 8);
         long now = System.currentTimeMillis();
         jdbc.update(
-            "INSERT INTO draft (id, user_id, name, nodes_json, edges_json, version, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
-            id, userId, newName, gson.toJson(original.get("nodes")), gson.toJson(original.get("edges")), now);
+            "INSERT INTO draft (id, user_id, group_id, name, nodes_json, edges_json, version, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+            id, userId, groupId, newName, gson.toJson(original.get("nodes")), gson.toJson(original.get("edges")), now);
         Map<String, Object> d = new LinkedHashMap<>(original);
         d.put("id", id); d.put("name", newName);
         d.put("version", 1); d.put("createdAt", now);
         return d;
     }
 
+    /** Legacy import without a group stamp — kept for callers that predate group sharing. */
     public Map<String, Object> importDraft(String userId, String name, List<?> nodes, List<?> edges) {
+        return importDraft(userId, null, name, nodes, edges);
+    }
+
+    @Override
+    public Map<String, Object> importDraft(String userId, String groupId, String name, List<?> nodes, List<?> edges) {
         String id = UUID.randomUUID().toString().substring(0, 8);
         long now = System.currentTimeMillis();
         jdbc.update(
-            "INSERT INTO draft (id, user_id, name, nodes_json, edges_json, version, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
-            id, userId, name, gson.toJson(nodes), gson.toJson(edges), now);
+            "INSERT INTO draft (id, user_id, group_id, name, nodes_json, edges_json, version, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+            id, userId, groupId, name, gson.toJson(nodes), gson.toJson(edges), now);
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("id", id); d.put("name", name);
         d.put("nodes", nodes); d.put("edges", edges);

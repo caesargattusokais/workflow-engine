@@ -5,7 +5,7 @@ import { showToast } from '../api/toast';
 import {
   listGroups, listGroupMembers, listGroupCandidates, createGroup, deleteGroup,
   inviteGroupMember, removeGroupMember, leaveGroup, setGroupAdmin,
-  listMyInvitations, acceptInvitation, rejectInvitation,
+  listMyInvitations, acceptInvitation, rejectInvitation, setCurrentGroup,
   type GroupView, type GroupMember, type GroupInvitation, type LoginUser,
 } from '../api/client';
 
@@ -51,8 +51,9 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
     }
   };
 
-  const run = async (action: () => Promise<unknown>, success: string) => {
-    if (busy) return;
+  /** Runs an action; resolves to true on success so callers can react (e.g. switch group). */
+  const run = async (action: () => Promise<unknown>, success: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     try {
       await action();
@@ -60,17 +61,22 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
       await load();
       if (expanded) await loadMembers(expanded);
       onMembershipChanged();
+      return true;
     } catch (e) {
       showToast(`${t.groups.actionFailed}: ${e}`, 'error');
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const doCreate = () => {
-    if (!newId.trim()) return;
-    run(() => createGroup(newId.trim(), newName.trim(), newDesc.trim()), t.groups.created)
-      .then(() => { setNewId(''); setNewName(''); setNewDesc(''); });
+  const doCreate = async () => {
+    if (!newId.trim() || busy) return;
+    const ok = await run(() => createGroup(newId.trim(), newName.trim(), newDesc.trim()), t.groups.created);
+    // Creating a group switches the sharing scope to it, so subsequent
+    // drafts/definitions are stamped with the new group instead of staying private.
+    if (ok) setCurrentGroup(newId.trim());
+    setNewId(''); setNewName(''); setNewDesc('');
   };
 
   const toggle = (id: string) => {
@@ -110,7 +116,9 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
                   <span className="flex-1 text-slate-200">
                     {t.groups.invitedYou.replace('{inviter}', inv.inviter).replace('{group}', inv.groupName || inv.groupId)}
                   </span>
-                  <button disabled={busy} onClick={() => run(() => acceptInvitation(inv.id), t.groups.inviteAccepted)}
+                  <button disabled={busy}
+                    onClick={() => run(() => acceptInvitation(inv.id), t.groups.inviteAccepted)
+                      .then(ok => { if (ok) setCurrentGroup(inv.groupId); })}
                     className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-medium">
                     {t.groups.accept}
                   </button>

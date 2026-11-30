@@ -131,7 +131,8 @@ public class DraftController {
         String name = original.get("name") + " (Copy)";
         int n = 2;
         while (repo.nameExists(userId, name, null)) name = original.get("name") + " (Copy " + n++ + ")";
-        return repo.copy(userId, id, name);
+        // The copy joins the caller's current sharing scope, like a plain create.
+        return repo.copy(userId, com.github.wf.server.web.GroupScope.currentGroup(request), id, name);
     }
 
     @PostMapping("/import")
@@ -147,7 +148,7 @@ public class DraftController {
         String finalName = name;
         int n = 2;
         while (repo.nameExists(userId, finalName, null)) finalName = name + " (" + n++ + ")";
-        return repo.importDraft(userId, finalName,
+        return repo.importDraft(userId, com.github.wf.server.web.GroupScope.currentGroup(request), finalName,
             (List<?>) body.getOrDefault("nodes", List.of()),
             (List<?>) body.getOrDefault("edges", List.of()));
     }
