@@ -7,11 +7,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class InMemoryDraftRepository implements DraftRepository {
     private final List<Map<String, Object>> drafts = new CopyOnWriteArrayList<>();
 
-    /** Same predicate as JdbcDraftRepository.visibility(): owner OR any caller group. */
+    /**
+     * Same predicate as JdbcDraftRepository.visibility(): strict per-space —
+     * selected groups show only group-stamped drafts; no group shows only the
+     * caller's own private drafts.
+     */
     private static boolean visible(Map<String, Object> d, String userId, List<String> groupIds) {
-        if (userId.equals(d.get("_userId"))) return true;
         Object groupId = d.get("_groupId");
-        return groupId != null && groupIds != null && groupIds.contains(groupId.toString());
+        if (groupIds != null && !groupIds.isEmpty()) {
+            return groupId != null && groupIds.contains(groupId.toString());
+        }
+        return userId.equals(d.get("_userId")) && (groupId == null || groupId.toString().isEmpty());
     }
 
     public List<Map<String, Object>> listByUser(String userId) {

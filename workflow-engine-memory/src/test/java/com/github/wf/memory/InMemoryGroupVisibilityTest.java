@@ -8,7 +8,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The memory profile must enforce the same owner-OR-group visibility as JDBC. */
+/** The memory profile must enforce the same strict per-space visibility as JDBC. */
 class InMemoryGroupVisibilityTest {
 
     @Test
@@ -17,7 +17,11 @@ class InMemoryGroupVisibilityTest {
         Map<String, Object> draft = repo.create("a", "alpha", "shared");
         String id = draft.get("id").toString();
 
-        assertThat(repo.findVisibleById("a", List.of(), id)).isNotNull();
+        // Strict per-space: the owner sees the group draft only inside the
+        // group's space — never in the private space or another group's.
+        assertThat(repo.findVisibleById("a", List.of("alpha"), id)).isNotNull();
+        assertThat(repo.findVisibleById("a", List.of(), id)).isNull();
+        assertThat(repo.findVisibleById("a", List.of("beta"), id)).isNull();
         assertThat(repo.findVisibleById("b", List.of("alpha"), id)).isNotNull();
         assertThat(repo.findVisibleById("c", List.of("beta"), id)).isNull();
         assertThat(repo.findVisibleById("c", List.of(), id)).isNull();

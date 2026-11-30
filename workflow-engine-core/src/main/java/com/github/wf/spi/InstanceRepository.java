@@ -131,15 +131,23 @@ public interface InstanceRepository {
     }
 
     // ── Group-shared visibility ──────────────────────────────────────────
-    // An instance is visible when owned by the caller OR tagged with one of
-    // the caller's groups. JDBC implementations override these to push the
-    // predicate into SQL; defaults keep InMemory/tests working.
+    // Strict per-space isolation: a selected group shows ONLY instances
+    // tagged with that group; no group selected shows only the caller's own
+    // un-tagged (private) instances. JDBC implementations override these to
+    // push the predicate into SQL; defaults keep InMemory/tests working.
+    // Per-instance access guards (detail/WS) use GroupScope.isVisible, which
+    // still honours ownership regardless of the selected space.
 
     default boolean isVisibleTo(ProcessInstance i, String userId, Collection<String> groupIds) {
         if (i == null) return false;
-        if (userId != null && userId.equals(i.getVariable(com.github.wf.engine.InternalVars.OWNER_KEY))) return true;
         Object group = i.getVariable(com.github.wf.engine.InternalVars.GROUP_KEY);
-        return group != null && groupIds != null && groupIds.contains(group.toString());
+        if (groupIds != null && !groupIds.isEmpty()) {
+            return group != null && groupIds.contains(group.toString());
+        }
+        if (userId != null && userId.equals(i.getVariable(com.github.wf.engine.InternalVars.OWNER_KEY))) {
+            return group == null || group.toString().isEmpty();
+        }
+        return false;
     }
 
     default List<ProcessInstance> findVisible(String userId, Collection<String> groupIds, String definitionId) {

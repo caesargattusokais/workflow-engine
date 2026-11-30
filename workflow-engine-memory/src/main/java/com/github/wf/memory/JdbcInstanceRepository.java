@@ -405,17 +405,22 @@ public class JdbcInstanceRepository implements InstanceRepository {
         return gid != null ? gid.toString() : null;
     }
 
-    /** Builds the shared visibility predicate: owner OR one of the caller's groups. */
+    /**
+     * Strict per-space visibility predicate: a selected group shows ONLY
+     * instances stamped with that group; no group selected shows only the
+     * caller's own un-stamped (private) instances. The old "owner OR group"
+     * rule leaked the user's instances from every group into all spaces.
+     */
     static String visibilityWhere(String userId, java.util.Collection<String> groupIds, StringBuilder sql,
                                   java.util.List<Object> params) {
-        sql.append(" WHERE (user_id = ?");
-        params.add(userId);
         if (groupIds != null && !groupIds.isEmpty()) {
             String marks = String.join(",", java.util.Collections.nCopies(groupIds.size(), "?"));
-            sql.append(" OR group_id IN (").append(marks).append(")");
+            sql.append(" WHERE group_id IN (").append(marks).append(")");
             params.addAll(groupIds);
+            return sql.toString();
         }
-        sql.append(")");
+        sql.append(" WHERE user_id = ? AND (group_id IS NULL OR group_id = '')");
+        params.add(userId);
         return sql.toString();
     }
 

@@ -6,11 +6,17 @@ import java.util.*;
 public class InMemoryDefinitionRepository implements DefinitionRepository {
     private final Map<String, Map<String, Object>> store = new LinkedHashMap<>();
 
-    /** Same predicate as JdbcDefinitionRepository.visibility(): owner OR any caller group. */
+    /**
+     * Same predicate as JdbcDefinitionRepository.visibility(): strict
+     * per-space — selected groups show only group-stamped definitions; no
+     * group shows only the caller's own private definitions.
+     */
     private static boolean visible(Map<String, Object> entry, String userId, List<String> groupIds) {
-        if (userId.equals(entry.get("_userId"))) return true;
         Object groupId = entry.get("_groupId");
-        return groupId != null && groupIds != null && groupIds.contains(groupId.toString());
+        if (groupIds != null && !groupIds.isEmpty()) {
+            return groupId != null && groupIds.contains(groupId.toString());
+        }
+        return userId.equals(entry.get("_userId")) && (groupId == null || groupId.toString().isEmpty());
     }
 
     private static ProcessDefinition defOf(Map<String, Object> entry) {

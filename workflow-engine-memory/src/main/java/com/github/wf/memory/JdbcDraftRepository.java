@@ -128,15 +128,21 @@ public class JdbcDraftRepository implements DraftRepository {
 
     // ── Group sharing ────────────────────────────────────────────────────
 
+    /**
+     * Strict per-space visibility: a selected group shows ONLY drafts stamped
+     * with that group; no group selected shows only the caller's own
+     * un-stamped (private) drafts. No owner clause — it leaked the user's
+     * data from every group into all of their spaces.
+     */
     private static String visibility(String userId, List<String> groups, List<Object> params) {
-        StringBuilder sb = new StringBuilder("(user_id = ?");
-        params.add(userId);
         if (groups != null && !groups.isEmpty()) {
-            sb.append(" OR group_id IN (")
-              .append(String.join(",", Collections.nCopies(groups.size(), "?"))).append(")");
+            StringBuilder sb = new StringBuilder("(group_id IN (")
+              .append(String.join(",", Collections.nCopies(groups.size(), "?"))).append("))");
             params.addAll(groups);
+            return sb.toString();
         }
-        return sb.append(")").toString();
+        params.add(userId);
+        return "(user_id = ? AND (group_id IS NULL OR group_id = ''))";
     }
 
     @Override

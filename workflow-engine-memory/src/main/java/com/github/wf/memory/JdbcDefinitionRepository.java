@@ -122,16 +122,22 @@ public class JdbcDefinitionRepository implements DefinitionRepository {
 
     // ── Group sharing ────────────────────────────────────────────────────
 
+    /**
+     * Strict per-space visibility: a selected group shows ONLY data stamped
+     * with that group (whoever created it); no group selected shows only the
+     * caller's own un-stamped (private) data. The old "owner OR group" rule
+     * leaked every group's data into all of the user's spaces.
+     */
     private static String visibility(String alias, String userId, List<String> groups, List<Object> params) {
         String prefix = alias == null || alias.isEmpty() ? "" : alias + ".";
-        StringBuilder sb = new StringBuilder("(").append(prefix).append("user_id = ?");
-        params.add(userId);
         if (groups != null && !groups.isEmpty()) {
-            sb.append(" OR ").append(prefix).append("group_id IN (")
-              .append(String.join(",", Collections.nCopies(groups.size(), "?"))).append(")");
+            StringBuilder sb = new StringBuilder("(").append(prefix).append("group_id IN (")
+              .append(String.join(",", Collections.nCopies(groups.size(), "?"))).append("))");
             params.addAll(groups);
+            return sb.toString();
         }
-        return sb.append(")").toString();
+        params.add(userId);
+        return "(" + prefix + "user_id = ? AND (" + prefix + "group_id IS NULL OR " + prefix + "group_id = ''))";
     }
 
     @Override
