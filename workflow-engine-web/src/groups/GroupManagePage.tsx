@@ -172,6 +172,10 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
             const opened = expanded === g.group.id;
             const list = members[g.group.id] || [];
             const chosen = selectedUser[g.group.id] || '';
+            // Inviting someone already in the group always fails with 409 —
+            // hide them from the picker (same rationale as the share dialog
+            // hiding the current group).
+            const alreadyIn = new Set(list.map(m => m.username));
             return (
               <div key={g.group.id} className="rounded-lg border border-gray-700 bg-gray-850/50 overflow-hidden">
                 <button onClick={() => toggle(g.group.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-800/60">
@@ -193,7 +197,8 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
                         <select value={chosen} onChange={e => setSelectedUser(prev => ({ ...prev, [g.group.id]: e.target.value }))}
                           className="flex-1 px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs outline-none focus:border-blue-500">
                           <option value="">{t.groups.selectUser}</option>
-                          {candidates.map(c => <option key={c.username} value={c.username}>{c.displayName} ({c.username})</option>)}
+                          {candidates.filter(c => !alreadyIn.has(c.username))
+                            .map(c => <option key={c.username} value={c.username}>{c.displayName} ({c.username})</option>)}
                         </select>
                         <button disabled={busy || !chosen} onClick={() => run(() => inviteGroupMember(g.group.id, chosen), t.groups.inviteSent)}
                           className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-xs">
