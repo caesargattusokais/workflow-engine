@@ -13,35 +13,52 @@ import java.util.Vector;
  * Rewrites identity headers to the authenticated principal so downstream
  * controllers keep using {@code @RequestHeader(...)} unchanged.
  *
- * <p>X-User-Id / X-Group-Ids / X-Admin-Group-Ids are server-authoritative —
- * client-supplied values are discarded. X-Group-Id (the "current group" for
- * creating new data) is client-selected but validated against membership:
- * an unknown group is cleared, which degrades safely to private data.
+ * <p>X-User-Id / X-Admin-Group-Ids are server-authoritative — client-supplied
+ * values are discarded. X-Group-Id (the "current group") is client-selected but
+ * validated against membership: an unknown group is cleared, which degrades
+ * safely to private data. X-Group-Ids is deliberately NOT filled with the full
+ * membership: visibility must follow the selected group space only, otherwise
+ * every space would show the union of all groups (i.e. switching spaces would
+ * change nothing). Compat callers without a session keep declaring X-Group-Ids
+ * themselves — the filter passes those requests through unwrapped.
  */
 public class AuthenticatedRequestWrapper extends HttpServletRequestWrapper {
     private final String userId;
     private final String groupIdsCsv;
     private final String adminGroupIdsCsv;
+    /** Real membership — only used to validate the client-selected current group. */
+    private final List<String> memberGroups;
     private final String currentGroupId;
 
     public AuthenticatedRequestWrapper(HttpServletRequest request, AuthUser user) {
-        this(request, user.getUsername(), user.getGroups(), user.getAdminGroups());
+        // X-Group-Ids stays EMPTY for session users: visibility must follow the
+        // selected group space only, otherwise every space would show the union
+        // of all groups (i.e. switching spaces would change nothing). The real
+        // membership still validates the client-selected X-Group-Id.
+        this(request, user.getUsername(), List.of(), user.getAdminGroups(), user.getGroups());
     }
 
     /** Legacy constructor: no group membership (data stays private). */
     public AuthenticatedRequestWrapper(HttpServletRequest request, String userId) {
-        this(request, userId, List.of(), List.of());
+        this(request, userId, List.of(), List.of(), List.of());
     }
 
     public AuthenticatedRequestWrapper(HttpServletRequest request, String userId,
                                        List<String> groupIds, List<String> adminGroupIds) {
+        this(request, userId, groupIds, adminGroupIds, groupIds);
+    }
+
+    private AuthenticatedRequestWrapper(HttpServletRequest request, String userId,
+                                        List<String> groupIds, List<String> adminGroupIds,
+                                        List<String> membershipForValidation) {
         super(request);
         this.userId = userId;
         this.groupIdsCsv = String.join(",", groupIds == null ? List.of() : groupIds);
         this.adminGroupIdsCsv = String.join(",", adminGroupIds == null ? List.of() : adminGroupIds);
+        this.memberGroups = membershipForValidation == null ? List.of() : membershipForValidation;
         String requested = request.getHeader("X-Group-Id");
         boolean member = requested != null && !requested.isBlank()
-                && groupIds != null && groupIds.contains(requested.trim());
+                && memberGroups.contains(requested.trim());
         this.currentGroupId = member ? requested.trim() : "";
     }
 
