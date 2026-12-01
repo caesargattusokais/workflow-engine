@@ -1,12 +1,11 @@
 import { test, expect } from './fixtures';
 
 /**
- * Elbow edges drag differently from curves: the gesture moves the bend along
- * the connection (stepPosition) and changes its distance from the endpoints
- * (offset). Straight edges have no geometry and therefore no grip at all.
+ * Rounded/elbow edges put a corner at the dragged point — any direction.
+ * Straight edges have no geometry and therefore no grip at all.
  */
-test.describe('Shape-specific edge dragging', () => {
-  test('elbow drag moves the bend; straight edges expose no grip', async ({ page, api }) => {
+test.describe('Free-direction edge dragging', () => {
+  test('elbow corner follows a diagonal drag; straight edges expose no grip', async ({ page, api }) => {
     const name = `Elbow Drag ${Date.now()}`;
     const draft = await api.importDraft(name,
       [
@@ -39,15 +38,17 @@ test.describe('Shape-specific edge dragging', () => {
 
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box!.x + box!.width / 2 + 120, box!.y + box!.height / 2 + 70, { steps: 12 });
+    await page.mouse.move(box!.x + box!.width / 2 - 140, box!.y + box!.height / 2 - 90, { steps: 12 });
     await page.mouse.up();
 
-    expect(await path.getAttribute('d')).not.toBe(dBefore);
+    const dAfter = await path.getAttribute('d');
+    expect(dAfter).not.toBe(dBefore);
+    expect(dAfter).toContain('L'); // polyline through the dragged corner
     await page.waitForTimeout(11500);
     let saved: any = await api.getDraft(draft.id);
     let e: any = saved.edges.find((x: any) => x.id === 'e1');
-    expect(e.data.bend.stepPosition).toBeGreaterThan(0.5);
-    expect(e.data.bend.offset).toBeGreaterThan(20);
+    expect(e.data.bend.point).toBeTruthy();
+    expect(Number.isFinite(e.data.bend.point.x) && Number.isFinite(e.data.bend.point.y)).toBe(true);
 
     // Switch to straight globally: no grip should be rendered even when the
     // edge stays selected, and the path becomes a plain line.

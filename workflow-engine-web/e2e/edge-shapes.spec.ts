@@ -61,7 +61,7 @@ test.describe('Edge shape switching', () => {
     for (const shape of ['smoothstep', 'default', 'straight', 'step']) {
       await expect(page.locator(`svg[aria-label="${shape}"]`).first()).toBeVisible();
     }
-    await expect(page.locator('div.absolute.top-3.right-3').getByText(/switching shape resets adjustment/i)).toBeVisible();
+    await expect(page.locator('div.absolute.top-3.right-3').getByText(/switching shape resets/i)).toBeVisible();
   });
 
   test('global switch changes every rendered edge; per-edge switch changes only one', async ({ page, api }) => {

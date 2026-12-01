@@ -1,12 +1,12 @@
 import { test, expect } from './fixtures';
 
 /**
- * Curve edges: dragging the grip changes Bézier curvature (not an arbitrary
- * waypoint), and switching shape afterwards must take effect — the old
- * geometry is discarded so the new shape renders its untouched default.
+ * Curve edges: the grip can be dragged in ANY direction and the line bows
+ * through it — no axis restriction. Switching shape afterwards must take
+ * effect, discarding the old geometry.
  */
 test.describe('Curve edge dragging', () => {
-  test('drag changes curvature; switching shape resets it and really switches', async ({ page, api }) => {
+  test('drag the bow any direction; switching shape resets it and really switches', async ({ page, api }) => {
     const name = `Curve Drag ${Date.now()}`;
     const draft = await api.importDraft(name,
       [
@@ -40,27 +40,27 @@ test.describe('Curve edge dragging', () => {
     const box = await grip.boundingBox();
     expect(box).not.toBeNull();
 
+    // Diagonal drag: both axes at once, the case the old curvature mapping
+    // could not express (it only deepened the S-bend along the connection).
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box!.x + box!.width / 2 + 130, box!.y + box!.height / 2 + 40, { steps: 12 });
+    await page.mouse.move(box!.x + box!.width / 2 - 90, box!.y + box!.height / 2 + 130, { steps: 12 });
     await page.mouse.up();
 
     const dDragged = await path.getAttribute('d');
     expect(dDragged).not.toBe(dBefore);
+    expect(dDragged).toContain('Q'); // bowing quadratic through the grip
 
-    // Persisted as curvature, not a waypoint.
     await page.waitForTimeout(11500); // autosave debounce is 10s
     let saved: any = await api.getDraft(draft.id);
     let e: any = saved.edges.find((x: any) => x.id === 'e1');
     expect(e.data.edgeShape).toBe('default');
-    expect(e.data.bend.curvature).toBeGreaterThan(0.3);
-    expect(e.data.waypoints).toBeUndefined();
+    expect(e.data.bend.point).toBeTruthy();
+    expect(Number.isFinite(e.data.bend.point.x) && Number.isFinite(e.data.bend.point.y)).toBe(true);
 
-    // Switch to elbow via the context menu. This used to be a no-op because
+    // Switch to elbow via the shape toolbar. This used to be a no-op because
     // waypoints outranked edgeShape; now the shape change wins immediately.
-    await page.locator('.react-flow__edge').first().click({ button: 'right' });
-    await expect(page.locator('svg[aria-label="shape-step"]')).toBeVisible();
-    await page.locator('svg[aria-label="shape-step"]').click();
+    await page.locator('svg[aria-label="step"]').first().click();
     await expect.poll(async () =>
       (await page.locator('.react-flow__edge').first().getAttribute('class')) || ''
     ).toContain('react-flow__edge-step');

@@ -52,83 +52,55 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     return () => window.removeEventListener('click', close);
   }, []);
 
-  // ── Shape-specific edge dragging ─────────────────────────────
-  // Dragging means a different thing for each line type:
-  //   curve        → Bézier curvature (depth of the S-bend)
-  //   rounded/elbow → elbow position (stepPosition) + distance (offset)
-  //   straight     → no grip and no drag at all
-  // The grip is sampled from the rendered path, but the drag itself starts
-  // from the shape's current parameters, so a click never changes geometry.
+  // ── Freely draggable edge control point ─────────────────────
+  // One point, any direction. Its meaning depends on the line type (bow for
+  // curves, corner for elbows), but the gesture is always the same: the point
+  // goes exactly where the cursor goes (zoom/pan aware), with no axis limits.
+  // A plain click leaves geometry untouched; double-click restores the default.
   useEffect(() => {
-    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-    type GrabDetail = {
-      id: string; shape: EdgeShape;
-      clientX: number; clientY: number;
-      sourceX: number; sourceY: number; targetX: number; targetY: number;
-      bend: { curvature?: number; offset?: number; stepPosition?: number };
-    };
+    type GrabDetail = { id: string; clientX: number; clientY: number };
     const dragRef: {
-      current: {
-        id: string; shape: EdgeShape;
-        startX: number; startY: number; moved: boolean;
-        base: GrabDetail['bend'];
-        sx: number; sy: number; tx: number; ty: number;
-      } | null;
+      current: { id: string; startX: number; startY: number; moved: boolean } | null;
     } = { current: null };
 
     const onGrab = (evt: Event) => {
       const d = (evt as CustomEvent<GrabDetail>).detail;
       if (!edgesRef.current.some(e => e.id === d.id)) return;
-      dragRef.current = {
-        id: d.id, shape: d.shape,
-        startX: d.clientX, startY: d.clientY, moved: false,
-        base: { ...d.bend },
-        sx: d.sourceX, sy: d.sourceY, tx: d.targetX, ty: d.targetY,
-      };
+      dragRef.current = { id: d.id, startX: d.clientX, startY: d.clientY, moved: false };
     };
 
     const onMove = (evt: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
-      const screenDx = evt.clientX - drag.startX;
-      const screenDy = evt.clientY - drag.startY;
-      if (!drag.moved && Math.abs(screenDx) + Math.abs(screenDy) < 3) return;
+      if (!drag.moved
+        && Math.abs(evt.clientX - drag.startX) + Math.abs(evt.clientY - drag.startY) < 3) return;
       drag.moved = true;
       evt.preventDefault();
-      const zoom = rfInstance.current?.getZoom?.() || 1;
-      const dx = screenDx / zoom, dy = screenDy / zoom;
-      const base = drag.base;
-      let bend: GrabDetail['bend'];
-      if (drag.shape === 'default') {
-        // Bézier: horizontal drag deepens/shallows the S-bend; vertical drag
-        // contributes a little so the gesture feels responsive either way.
-        const delta = dx + Math.abs(dy) * 0.5;
-        bend = { curvature: clamp((base.curvature ?? 0.25) + delta / 220, 0.05, 1) };
-      } else {
-        // Elbows: horizontal drag slides the bend along the connection,
-        // vertical drag changes how far the bend sits from the endpoints.
-        const span = Math.max(Math.abs(drag.tx - drag.sx), Math.abs(drag.ty - drag.sy), 1);
-        bend = {
-          stepPosition: clamp((base.stepPosition ?? 0.5) + (dx + dy * 0.5) / span, 0.1, 0.9),
-          offset: clamp((base.offset ?? 20) + Math.abs(dy) / 2, 8, 120),
-        };
-      }
+      const p = rfInstance.current?.screenToFlowPosition?.({ x: evt.clientX, y: evt.clientY })
+        || { x: evt.clientX, y: evt.clientY };
       setEdges(edgesRef.current.map(e => e.id === drag.id
-        ? { ...e, data: { ...e.data, bend: { ...base, ...bend } } } : e));
+        ? { ...e, data: { ...e.data, bend: { ...(e.data?.bend || {}), point: p } } } : e));
     };
 
     const onUp = () => { dragRef.current = null; };
+
+    const onClear = (evt: Event) => {
+      const { id } = (evt as CustomEvent<{ id: string }>).detail;
+      setEdges(edgesRef.current.map(e => e.id === id
+        ? { ...e, data: { ...e.data, bend: undefined } } : e));
+    };
 
     window.addEventListener('wf-edge-grab', onGrab);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
+    window.addEventListener('wf-edge-point-clear', onClear);
     return () => {
       window.removeEventListener('wf-edge-grab', onGrab);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('wf-edge-point-clear', onClear);
     };
   }, [setEdges]);
 
@@ -376,8 +348,8 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         </div>
         <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70 max-w-[190px] leading-relaxed">
           {lang === 'zh'
-            ? '拖曲线改弯曲 · 拖折线改折点 · 直线无控制点 · 切线型会重置调整'
-            : 'Drag curves to bend · drag elbows to move the bend · no grip on straight · switching shape resets adjustment'}
+            ? '拖控制点到任意方向改走线 · 双击恢复默认 · 切线型会重置调整'
+            : 'Drag the grip any direction to reshape · double-click to reset · switching shape resets'}
         </div>
       </div>
 

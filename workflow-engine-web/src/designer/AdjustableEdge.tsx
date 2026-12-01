@@ -6,21 +6,20 @@ import {
 import { getEdgeShape, type EdgeShape, type Waypoint } from './edgeStyles';
 
 /**
- * Edges whose geometry is edited by dragging the line itself — with a
- * shape-specific meaning, matching the four preset line types:
+ * One freely draggable control point per edge — no direction constraints:
  *
- *  - curve:        drag changes the Bézier curvature (the S-bend depth)
- *  - rounded/elbow: drag moves the elbow (stepPosition) and its distance
- *                   from the endpoints (offset)
- *  - straight:     no geometry to edit — no grip, no drag
+ *  - curve:         the line becomes a smooth bow passing through the point
+ *  - rounded/elbow: the line becomes a corner at the point (rounded or sharp)
+ *  - straight:      nothing to adjust — no grip and no drag
  *
- * Selecting an edge reveals a single grip sampled from the *rendered* path
- * (at t=0.25 for curves, where curvature actually moves the point; at the
- * midpoint for elbows). Dragging it never makes the line jump because the
- * drag starts from the shape's current parameters. Geometry lives in
- * `data.bend` and survives draft save/load; YAML export ignores it.
+ * The point is stored in flow coordinates in `data.bend.point`, so it
+ * round-trips through drafts. Before the first drag a single virtual grip is
+ * sampled from the rendered path; the grip snaps to the cursor from then on.
+ * Double-click the grip to clear it. YAML export ignores this visual data.
  */
 export interface BendConfig {
+  point?: Waypoint;
+  /** Legacy parameters — honoured until a point is dragged. */
   curvature?: number;
   offset?: number;
   stepPosition?: number;
@@ -38,17 +37,10 @@ function clamp(v: number, lo: number, hi: number) {
 
 type Props = EdgeProps & { data?: AdjustableEdgeData };
 
-/** Where on the rendered path the grip sits for a given shape. */
-function gripFraction(shape: EdgeShape): number {
-  return shape === 'default' ? 0.25 : 0.5;
-}
-
 /**
- * ReactFlow's getBezierPath ignores `curvature` for forward connections
- * (`calculateControlOffset` returns 0.5 * distance when distance >= 0), so a
- * curvature grip built on it appears to do nothing. Emit the cubic ourselves:
- * control points extend along the connection axis by curvature * span. At the
- * default 0.25 this matches ReactFlow's built-in S-curve exactly.
+ * ReactFlow's getBezierPath ignores `curvature` for forward connections, so
+ * emit the default cubic ourselves. Control points extend along the
+ * connection axis by curvature * span; 0.25 matches the built-in S-curve.
  */
 function curvedPath(
   sx: number, sy: number, tx: number, ty: number,
@@ -62,6 +54,29 @@ function curvedPath(
   return [d, (sx + tx) / 2, (sy + ty) / 2];
 }
 
+/** Quadratic Bézier whose midpoint is exactly the dragged control point. */
+function bowedPath(sx: number, sy: number, tx: number, ty: number, p: Waypoint): [string, number, number] {
+  const cx = 2 * p.x - (sx + tx) / 2;
+  const cy = 2 * p.y - (sy + ty) / 2;
+  return [`M${sx},${sy} Q${cx},${cy} ${tx},${ty}`, p.x, p.y];
+}
+
+/** Polyline source → point → target, optionally with a small rounding at the corner. */
+function cornerPath(
+  sx: number, sy: number, tx: number, ty: number, p: Waypoint, rounded: boolean,
+): [string, number, number] {
+  if (!rounded) return [`M${sx},${sy} L${p.x},${p.y} L${tx},${ty}`, p.x, p.y];
+  const d1 = Math.hypot(p.x - sx, p.y - sy) || 1;
+  const d2 = Math.hypot(tx - p.x, ty - p.y) || 1;
+  const r = Math.min(14, d1 / 3, d2 / 3);
+  const ax = p.x - (p.x - sx) / d1 * r, ay = p.y - (p.y - sy) / d1 * r;
+  const bx = p.x + (tx - p.x) / d2 * r, by = p.y + (ty - p.y) / d2 * r;
+  return [
+    `M${sx},${sy} L${ax},${ay} Q${p.x},${p.y} ${bx},${by} L${tx},${ty}`,
+    p.x, p.y,
+  ];
+}
+
 export default function AdjustableEdge({
   id, sourceX, sourceY, targetX, targetY,
   sourcePosition = Position.Right, targetPosition = Position.Left,
@@ -70,14 +85,21 @@ export default function AdjustableEdge({
   const shape = getEdgeShape({ data });
   const adjustable = shape !== 'straight';
   const bend: BendConfig = data?.bend || {};
+  const point = bend.point;
 
   let path: string, labelX: number, labelY: number;
   if (shape === 'straight') {
     [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
   } else if (shape === 'default') {
-    const curvature = clamp(bend.curvature ?? 0.25, 0.05, 1);
-    const vertical = sourcePosition === Position.Top || sourcePosition === Position.Bottom;
-    [path, labelX, labelY] = curvedPath(sourceX, sourceY, targetX, targetY, curvature, vertical);
+    if (point) {
+      [path, labelX, labelY] = bowedPath(sourceX, sourceY, targetX, targetY, point);
+    } else {
+      const curvature = clamp(bend.curvature ?? 0.25, 0.05, 1);
+      const vertical = sourcePosition === Position.Top || sourcePosition === Position.Bottom;
+      [path, labelX, labelY] = curvedPath(sourceX, sourceY, targetX, targetY, curvature, vertical);
+    }
+  } else if (point) {
+    [path, labelX, labelY] = cornerPath(sourceX, sourceY, targetX, targetY, point, shape === 'smoothstep');
   } else {
     const offset = clamp(bend.offset ?? 20, 8, 120);
     const stepPosition = clamp(bend.stepPosition ?? 0.5, 0.1, 0.9);
@@ -88,35 +110,37 @@ export default function AdjustableEdge({
     });
   }
 
-  // Sample a single virtual grip from the actual rendered path so the grip
-  // always sits on the line and the first drag never jumps.
+  // A real point is the grip. Otherwise sample one virtual grip from the
+  // rendered path so the first drag starts exactly on the line.
   const pathRef = useRef<SVGPathElement>(null);
-  const [gripPoint, setGripPoint] = useState<Waypoint | null>(null);
+  const [virtualPoint, setVirtualPoint] = useState<Waypoint | null>(null);
   useLayoutEffect(() => {
-    if (!selected || !adjustable) { setGripPoint(null); return; }
+    if (!selected || !adjustable || point) return;
     const el = pathRef.current;
     if (!el) return;
     try {
       const len = el.getTotalLength();
       if (!len) return;
-      const p = el.getPointAtLength(len * gripFraction(shape));
-      setGripPoint({ x: p.x, y: p.y });
+      const p = el.getPointAtLength(len / 2);
+      setVirtualPoint({ x: p.x, y: p.y });
     } catch { /* jsdom / non-SVG environment */ }
-  }, [selected, adjustable, shape, path]);
+  }, [selected, adjustable, point, path]);
+  const grip = point || virtualPoint;
 
-  // ── Grab: line body or the single grip — both map to shape parameters ──
+  // ── Grab: line body or the single grip ──
   const grab = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0 || !adjustable) return;
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('wf-edge-grab', {
-      detail: {
-        id, shape,
-        clientX: e.clientX, clientY: e.clientY,
-        sourceX, sourceY, targetX, targetY,
-        bend,
-      },
+      detail: { id, shape, clientX: e.clientX, clientY: e.clientY },
     }));
-  }, [id, shape, adjustable, bend, sourceX, sourceY, targetX, targetY]);
+  }, [id, shape, adjustable]);
+
+  const clear = useCallback((e: React.MouseEvent) => {
+    if (!adjustable) return;
+    e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('wf-edge-point-clear', { detail: { id } }));
+  }, [id, adjustable]);
 
   const at = (x: number, y: number): React.CSSProperties => ({
     transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
@@ -125,7 +149,6 @@ export default function AdjustableEdge({
 
   return (
     <>
-      {/* Visible line — ref used to sample the virtual grip */}
       <path
         ref={pathRef}
         id={id}
@@ -144,15 +167,14 @@ export default function AdjustableEdge({
         style={{ cursor: adjustable ? 'grab' : 'default', pointerEvents: 'stroke' }}
         onPointerDown={grab}
       />
-      {selected && adjustable && gripPoint && (
+      {selected && adjustable && grip && (
         <EdgeLabelRenderer>
-          <div className="nodrag nopan absolute" style={{ ...at(gripPoint.x, gripPoint.y), zIndex: 1002 }}
-            title={shape === 'default'
-              ? '拖动手柄改变弯曲程度'
-              : '拖动手柄移动折点：横向改位置，纵向改距离'}>
+          <div className="nodrag nopan absolute" style={{ ...at(grip.x, grip.y), zIndex: 1002 }}
+            title="拖到任意方向改变走线 · 双击恢复默认">
             <div
               data-edge-grip={id}
               onPointerDown={grab}
+              onDoubleClick={clear}
               className="w-3 h-3 rounded-full cursor-grab active:cursor-grabbing
                          bg-indigo-400 border-2 border-white shadow-[0_0_8px_rgba(129,140,248,0.9)]
                          hover:bg-indigo-300 hover:scale-125 transition-transform"
