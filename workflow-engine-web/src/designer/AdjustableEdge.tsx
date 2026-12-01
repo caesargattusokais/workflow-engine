@@ -7,16 +7,16 @@ import { getEdgeShape, type EdgeShape, type Waypoint } from './edgeStyles';
 
 /**
  * ProcessOn-style elastic edges:
- *  - press anywhere on the line and drag → a control point is created right
+ *  - press anywhere on the line and drag → its single control point moves
  *    under the cursor and the line stretches like a rubber band
- *  - selected edges show grips on every control point; drag to reshape,
- *    double-click to remove
+ *  - the selected edge shows just one grip (no clutter); drag to reshape,
+ *    double-click to remove it
  *  - the routed path is a Catmull-Rom spline through
  *    [source, ...waypoints, target], so dragging is always smooth
  *
  * Before the first drag the preset shape (curve/rounded/elbow/straight) is
- * rendered as-is. On selection we sample two *virtual* grips from the actual
- * SVG path, so grabbing one never makes the line jump. Geometry lives in
+ * rendered as-is. On selection we sample one *virtual* grip from the actual
+ * SVG path, so grabbing it never makes the line jump. Geometry lives in
  * `data.waypoints` and survives draft save/load; YAML export ignores it.
  */
 export interface BendConfig {
@@ -91,8 +91,9 @@ export default function AdjustableEdge({
     });
   }
 
-  // Sample two grips from the *rendered* path so virtual handles sit exactly
-  // on the line. Materialising them on first drag keeps the shape continuous.
+  // One virtual grip at the path midpoint. A single control point keeps the
+  // interaction clean — no accumulating dots to fight with. It is sampled
+  // from the rendered path so the first drag never makes the line jump.
   const pathRef = useRef<SVGPathElement>(null);
   const [virtualPoints, setVirtualPoints] = useState<Waypoint[]>([]);
   useLayoutEffect(() => {
@@ -102,16 +103,14 @@ export default function AdjustableEdge({
     try {
       const len = el.getTotalLength();
       if (!len) return;
-      setVirtualPoints([1 / 3, 2 / 3].map(t => {
-        const p = el.getPointAtLength(len * t);
-        return { x: p.x, y: p.y };
-      }));
+      const p = el.getPointAtLength(len / 2);
+      setVirtualPoints([{ x: p.x, y: p.y }]);
     } catch { /* jsdom / non-SVG environment */ }
   }, [selected, routed, path]);
 
   const grips = routed ? waypoints : virtualPoints;
 
-  // ── Grab: either the line body (insert at cursor) or an existing grip ──
+  // ── Grab: either the line body or the single grip ──
   const grab = useCallback((mode: 'insert' | 'handle', e: React.PointerEvent, index?: number) => {
     if (e.button !== 0) return;
     e.stopPropagation();

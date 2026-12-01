@@ -30,12 +30,12 @@ test.describe('Elastic edge grips', () => {
     await page.getByText(name, { exact: false }).first().click();
     await expect(page.locator('.react-flow__edge')).toHaveCount(1, { timeout: 10000 });
 
-    // Selecting the edge reveals two virtual grips sampled from the curve.
+    // Selecting the edge reveals exactly one virtual grip (no clutter).
     const path = page.locator('.react-flow__edge-path').first();
     await path.click({ force: true });
-    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(2, { timeout: 5000 });
+    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1, { timeout: 5000 });
 
-    // Drag the first grip — virtual points are materialised into waypoints.
+    // Drag the grip — the virtual point is materialised into a waypoint.
     const grip = page.locator('[data-edge-waypoint="0"]').first();
     const before = await grip.boundingBox();
     expect(before).not.toBeNull();
@@ -43,20 +43,28 @@ test.describe('Elastic edge grips', () => {
     await page.mouse.down();
     await page.mouse.move(before!.x - 40, before!.y + 100, { steps: 10 });
     await page.mouse.up();
-    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(2);
+    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1);
     const after = await grip.boundingBox();
     expect(Math.abs(after!.y - before!.y)).toBeGreaterThan(20);
 
-    // Double-click the second grip to remove it.
-    await page.locator('[data-edge-waypoint="1"]').first().dblclick();
+    // Repeated line-body drags never add more dots — still exactly one.
+    const box = await path.boundingBox();
+    await page.mouse.move(box!.x + box!.width / 3, box!.y + box!.height / 3);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 3 + 30, box!.y + box!.height / 3 - 50, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1);
+
+    // Double-click removes the real control point. The grip stays visible as
+    // a freshly sampled virtual one, so the edge remains draggable.
+    await page.locator('[data-edge-waypoint="0"]').first().dblclick();
     await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1);
 
     // Autosave debounce is 10s.
     await page.waitForTimeout(11500);
     const saved: any = await api.getDraft(draft.id);
     const routed = saved.edges.filter((e: any) => e.data?.waypoints?.length > 0);
-    expect(routed.length).toBe(1);
-    expect(routed[0].data.waypoints).toHaveLength(1);
-    expect(Number.isFinite(routed[0].data.waypoints[0].x)).toBe(true);
+    // The double-click removed the point, so the saved edge has none.
+    expect(routed.length).toBe(0);
   });
 });

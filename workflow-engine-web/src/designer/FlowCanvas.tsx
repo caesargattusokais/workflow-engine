@@ -53,18 +53,11 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
   }, []);
 
   // ── Elastic edge dragging ─────────────────────────────────────
-  // AdjustableEdge signals a grab with client coordinates. We convert them to
-  // flow coordinates (zoom/pan aware), insert a control point at the nearest
-  // segment when the line body was grabbed, then follow pointermove globally
-  // so the line stretches like a rubber band even when the cursor leaves it.
+  // One control point per edge. Grabbing the line body moves that point under
+  // the cursor (materialising the virtual midpoint on first use) instead of
+  // inserting another dot. Global pointermove keeps the stretch going even
+  // when the cursor leaves the line.
   useEffect(() => {
-    const distToSegment = (p: Waypoint, a: Waypoint, b: Waypoint) => {
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const len2 = dx * dx + dy * dy;
-      if (!len2) return Math.hypot(p.x - a.x, p.y - a.y);
-      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-      return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-    };
     const toFlow = (x: number, y: number): Waypoint =>
       rfInstance.current?.screenToFlowPosition?.({ x, y }) || { x, y };
 
@@ -74,34 +67,24 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
       sourceX: number; sourceY: number; targetX: number; targetY: number;
       waypoints: Waypoint[]; virtualPoints: Waypoint[];
     };
-    const dragRef: { current: { id: string; index: number; mode: 'insert' | 'handle'; startX: number; startY: number; moved: boolean; countBefore: number } | null } = { current: null };
+    const dragRef: { current: { id: string; index: number; startX: number; startY: number; moved: boolean; before: Waypoint[] } | null } = { current: null };
 
     const onGrab = (evt: Event) => {
       const d = (evt as CustomEvent<GrabDetail>).detail;
-      if (!edgesRef.current.some(e => e.id === d.id)) return;
+      const edge = edgesRef.current.find(e => e.id === d.id);
+      if (!edge) return;
       const p = toFlow(d.clientX, d.clientY);
-      // Virtual grips become real on the first grab — no shape jump.
-      const wps: Waypoint[] = d.waypoints.length ? [...d.waypoints] : [...d.virtualPoints];
-      let index: number;
-      if (d.mode === 'handle') {
-        index = d.index ?? 0;
-      } else {
-        // Insert at the segment under the cursor.
-        const pts = [{ x: d.sourceX, y: d.sourceY }, ...wps, { x: d.targetX, y: d.targetY }];
-        let best = 0, bestDist = Infinity;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const dist = distToSegment(p, pts[i], pts[i + 1]);
-          if (dist < bestDist) { bestDist = dist; best = i; }
-        }
-        index = best;
-        wps.splice(index, 0, p);
-      }
-      const countBefore = (edgesRef.current.find(e => e.id === d.id)?.data?.waypoints as Waypoint[] || []).length;
+      const before: Waypoint[] = (edge.data?.waypoints as Waypoint[]) || [];
+      // Move the sole control point; fall back to the sampled virtual one.
+      const seed = before.length ? before : d.virtualPoints;
+      const wps: Waypoint[] = seed.length ? [...seed] : [p];
+      const index = d.mode === 'handle' ? (d.index ?? 0) : 0;
+      wps[index] = p; // place it under the cursor immediately
       setEdges(edgesRef.current.map(e => e.id === d.id
         ? { ...e, data: { ...e.data, waypoints: wps } } : e));
       dragRef.current = {
-        id: d.id, index, mode: d.mode,
-        startX: d.clientX, startY: d.clientY, moved: false, countBefore,
+        id: d.id, index,
+        startX: d.clientX, startY: d.clientY, moved: false, before,
       };
     };
 
@@ -120,13 +103,10 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     const onUp = () => {
       const drag = dragRef.current;
       dragRef.current = null;
-      // A plain click on the line should only select it — undo the inserted
-      // control point if the pointer never really moved.
-      if (drag && !drag.moved && drag.mode === 'insert') {
-        setEdges(edgesRef.current.map(e => e.id === drag.id ? (() => {
-          const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
-          return { ...e, data: { ...e.data, waypoints: wps.filter((_, i) => i !== drag.index) } };
-        })() : e));
+      // A plain click only selects — restore whatever geometry was there.
+      if (drag && !drag.moved) {
+        setEdges(edgesRef.current.map(e => e.id === drag.id
+          ? { ...e, data: { ...e.data, waypoints: drag.before.length ? drag.before : undefined } } : e));
       }
     };
 
