@@ -39,7 +39,8 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         return !path.startsWith("/api/")
                 || path.equals("/api/auth/login")
                 || path.equals("/api/auth/register")
-                || path.equals("/api/auth/status");
+                || path.equals("/api/auth/status")
+                || path.startsWith("/api/auth/oauth/");
     }
 
     @Override

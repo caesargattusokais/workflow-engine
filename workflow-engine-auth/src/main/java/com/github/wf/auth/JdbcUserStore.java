@@ -125,6 +125,14 @@ public class JdbcUserStore implements UserStore {
     }
 
     @Override
+    public Optional<StoredUser> findByEmail(String email) {
+        if (email == null || email.isBlank()) return Optional.empty();
+        List<StoredUser> rows = jdbc.query(USER_COLUMNS + "WHERE LOWER(email) = ?",
+                this::mapUser, email.trim().toLowerCase());
+        return rows.stream().findFirst();
+    }
+
+    @Override
     public List<AuthUser> listAll() {
         return jdbc.query(USER_COLUMNS + "ORDER BY username", this::mapUser)
                 .stream().map(StoredUser::user).toList();

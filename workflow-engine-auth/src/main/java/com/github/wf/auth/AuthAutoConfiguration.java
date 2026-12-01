@@ -36,6 +36,20 @@ public class AuthAutoConfiguration {
         return new AuthController(authService, props);
     }
 
+    // ── Third-party OAuth login ──────────────────────────────────────────
+
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(OAuthLoginService.class)
+    public OAuthLoginService oauthLoginService(UserStore userStore, AuthProperties props) {
+        return new OAuthLoginService(userStore, props);
+    }
+
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(OAuthController.class)
+    public OAuthController oauthController(OAuthLoginService oauth, AuthService authService, AuthProperties props) {
+        return new OAuthController(oauth, authService, props);
+    }
+
     // ── Group administration ────────────────────────────────────────────
 
     @Bean

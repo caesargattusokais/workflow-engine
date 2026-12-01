@@ -12,6 +12,20 @@ public interface UserStore {
     Optional<StoredUser> findByUsername(String username);
 
     /**
+     * Find an account by its verified email (used to bind a first-time OAuth
+     * login to an existing account instead of creating a duplicate identity).
+     * Default implementation walks {@link #listAll()}; JDBC stores override it
+     * with a direct query.
+     */
+    default Optional<StoredUser> findByEmail(String email) {
+        if (email == null || email.isBlank()) return Optional.empty();
+        return listAll().stream()
+                .filter(u -> email.equalsIgnoreCase(u.getEmail()))
+                .findFirst()
+                .map(u -> new StoredUser(u, null)); // hash not needed for identity binding
+    }
+
+    /**
      * Persist a new user. Implementations MUST reject a duplicate username and
      * return false (never overwrite an existing account). The password passed
      * here is the raw value; implementations are responsible for hashing it.

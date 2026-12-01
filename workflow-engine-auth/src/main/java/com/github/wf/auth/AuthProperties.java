@@ -47,6 +47,44 @@ public class AuthProperties {
     /** Minimum password length enforced on registration. */
     private int minPasswordLength = 6;
 
+    /** Third-party OAuth login (authorization-code flow). Providers with a blank client-id stay disabled. */
+    private OAuth oauth = new OAuth();
+
+    public static class OAuth {
+        /** Base URL the browser uses to reach this deployment, e.g. http://localhost:3000.
+         *  Used to build the OAuth redirect URI and the post-login redirect. Never
+         *  taken from request input (open-redirect safety). */
+        private String redirectBase = "http://localhost:3000";
+        private OAuthProvider github = new OAuthProvider();
+        private OAuthProvider google = new OAuthProvider();
+
+        public String getRedirectBase() { return redirectBase; }
+        public void setRedirectBase(String redirectBase) { this.redirectBase = redirectBase; }
+        public OAuthProvider getGithub() { return github; }
+        public void setGithub(OAuthProvider github) { this.github = github; }
+        public OAuthProvider getGoogle() { return google; }
+        public void setGoogle(OAuthProvider google) { this.google = google; }
+    }
+
+    public static class OAuthProvider {
+        private String clientId = "";
+        private String clientSecret = "";
+        private List<String> scopes = new ArrayList<>();
+
+        /** A provider is usable only when both credentials are configured. */
+        public boolean enabled() {
+            return clientId != null && !clientId.isBlank()
+                    && clientSecret != null && !clientSecret.isBlank();
+        }
+
+        public String getClientId() { return clientId; }
+        public void setClientId(String clientId) { this.clientId = clientId; }
+        public String getClientSecret() { return clientSecret; }
+        public void setClientSecret(String clientSecret) { this.clientSecret = clientSecret; }
+        public List<String> getScopes() { return scopes; }
+        public void setScopes(List<String> scopes) { this.scopes = scopes; }
+    }
+
     private List<User> users = new ArrayList<>();
 
     public static class User {
@@ -100,6 +138,8 @@ public class AuthProperties {
     public void setDefaultRoles(List<String> defaultRoles) { this.defaultRoles = defaultRoles; }
     public int getMinPasswordLength() { return minPasswordLength; }
     public void setMinPasswordLength(int minPasswordLength) { this.minPasswordLength = minPasswordLength; }
+    public OAuth getOauth() { return oauth; }
+    public void setOauth(OAuth oauth) { this.oauth = oauth; }
     public List<User> getUsers() { return users; }
     public void setUsers(List<User> users) { this.users = users; }
 }

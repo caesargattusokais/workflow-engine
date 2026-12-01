@@ -24,6 +24,21 @@ auth:
   registration-enabled: ${AUTH_REGISTRATION_ENABLED:true}
   default-roles: [USER]
   min-password-length: 6
+  # Third-party OAuth login. A provider is active only when BOTH client-id and
+  # client-secret are set; leave empty to hide its button entirely.
+  # Register these callback URLs in the provider console:
+  #   GitHub: {redirect-base}/api/auth/oauth/github/callback
+  #   Google: {redirect-base}/api/auth/oauth/google/callback
+  oauth:
+    redirect-base: ${AUTH_OAUTH_REDIRECT_BASE:http://localhost:3000}
+    github:
+      client-id: ${AUTH_OAUTH_GITHUB_CLIENT_ID:}
+      client-secret: ${AUTH_OAUTH_GITHUB_CLIENT_SECRET:}
+      scopes: [read:user, user:email]
+    google:
+      client-id: ${AUTH_OAUTH_GOOGLE_CLIENT_ID:}
+      client-secret: ${AUTH_OAUTH_GOOGLE_CLIENT_SECRET:}
+      scopes: [openid, email, profile]
   users:
     - username: admin
       password: admin123

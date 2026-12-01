@@ -240,6 +240,18 @@ export async function getAuthStatus(): Promise<AuthStatus> {
   return res.json();
 }
 
+/** Third-party login providers enabled on the server (empty = hide the buttons). */
+export async function listOAuthProviders(): Promise<string[]> {
+  try {
+    const res = await fetch(`${BASE}/auth/oauth/providers`, { credentials: 'same-origin' });
+    if (!res.ok) return [];
+    const body = await res.json();
+    return Array.isArray(body.providers) ? body.providers : [];
+  } catch {
+    return [];
+  }
+}
+
 export interface AuthMe { authenticated: boolean; user?: LoginUser; source?: string }
 export async function getAuthMe(): Promise<AuthMe> {
   const res = await fetch(`${BASE}/auth/me`, { credentials: 'same-origin' });
