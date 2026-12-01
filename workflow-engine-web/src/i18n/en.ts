@@ -1,7 +1,7 @@
 import type { Translations } from './zh';
 
 const en: Translations = {
-  app: { designer: 'Designer', monitor: 'Monitor', dashboard: 'Dashboard', flowtree: 'Flow Tree', settings: 'AI Settings', settingsConfigured: 'AI configured', settingsNotConfigured: 'AI not configured — click to set up' },
+  app: { designer: 'Designer', monitor: 'Monitor', dashboard: 'Dashboard', flowtree: 'Flow Tree', settings: 'AI Settings', settingsConfigured: 'AI configured', settingsNotConfigured: 'AI not configured — click to set up', switchToLight: 'Switch to light theme', switchToDark: 'Switch to dark theme' },
   flowtree: {
     title: 'Flow Tree',
     subtitle: 'Pick a draft to see its structure as cards',

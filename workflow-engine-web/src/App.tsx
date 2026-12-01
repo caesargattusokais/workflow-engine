@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { GitBranch, Activity, BarChart3, Network, Settings2, Sparkles, LogOut, Users } from 'lucide-react';
+import { GitBranch, Activity, BarChart3, Network, Settings2, Sparkles, LogOut, Users, Sun, Moon } from 'lucide-react';
 import LanguageSwitcher, { useT } from './i18n';
+import { useTheme } from './theme';
 import DesignerPage from './designer/DesignerPage';
 import MonitorPage from './monitor/MonitorPage';
 import Dashboard from './monitor/Dashboard';
@@ -25,6 +26,7 @@ export default function App() {
   const [authView, setAuthView] = useState<'login' | 'register'>('login');
   const [registrationEnabled, setRegistrationEnabled] = useState(false);
   const { t, lang } = useT();
+  const { theme, toggle } = useTheme();
   const { toasts, removeToast } = useToasts();
 
   // A preset X-User-Id (E2E fixtures, MCP-style service callers) is a valid
@@ -82,7 +84,7 @@ export default function App() {
 
   // Session still being resolved — avoid flashing the login form.
   if (currentUser === undefined) {
-    return <div className="h-screen w-screen" style={{ background: '#141821' }} />;
+    return <div className="h-screen w-screen" style={{ background: 'var(--bg-app)' }} />;
   }
   if (currentUser === null) {
     if (authView === 'register' && registrationEnabled) {
@@ -167,6 +169,13 @@ export default function App() {
           <span className={`w-1.5 h-1.5 rounded-full ring-2 ring-gray-900 ${
             aiConfigured === null ? 'bg-gray-500'
               : aiConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+        </button>
+        <button onClick={toggle}
+          title={theme === 'dark' ? t.app.switchToLight : t.app.switchToDark}
+          aria-label={theme === 'dark' ? t.app.switchToLight : t.app.switchToDark}
+          data-theme-toggle
+          className="w-7 h-7 rounded-md flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700 transition-colors">
+          {theme === 'dark' ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
         </button>
         <LanguageSwitcher />
       </header>

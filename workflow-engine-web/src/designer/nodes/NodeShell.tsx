@@ -3,10 +3,10 @@ import { Handle, Position } from '@xyflow/react';
 /**
  * Shared node shell.
  *
- * The node is intentionally LIGHTER than the canvas (canvas ~#171c27,
- * node ~#262c3a) so it reads as a card floating above the surface instead
- * of merging into a single black field. A tinted sheen plus a top accent
- * bar keeps each node type recognisable without loud solid fills.
+ * The node is intentionally a step above the canvas (light on dark canvas,
+ * white on light canvas) so it reads as a card floating above the surface.
+ * Surface colours come from --node-* theme variables; only the type tint
+ * stays fixed. A tinted sheen + top accent bar keeps each type recognisable.
  */
 export default function NodeShell({ data, icon, tint, kind, sub }: {
   data: any;
@@ -22,14 +22,15 @@ export default function NodeShell({ data, icon, tint, kind, sub }: {
         type="target"
         position={Position.Top}
         className="!w-2 !h-2 !border-0"
-        style={{ background: tint, boxShadow: `0 0 0 2px #171c27` }}
+        style={{ background: tint, boxShadow: '0 0 0 2px var(--node-ring)' }}
       />
       <div
         className="node-card min-w-[148px] rounded-xl overflow-hidden"
         style={{
-          background: `linear-gradient(135deg, ${tint}1c 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 100%), #262c3a`,
+          background: `linear-gradient(135deg, ${tint}1c 0%, var(--node-sheen) 45%, transparent 100%), var(--node-bg)`,
           border: `1px solid ${tint}66`,
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.09), 0 10px 26px rgba(0,0,0,0.45)',
+          borderColor: 'var(--node-border)',
+          boxShadow: 'var(--node-shadow, inset 0 1px 0 rgba(255,255,255,0.09), 0 10px 26px rgba(0,0,0,0.45))',
         }}
       >
         {/* top accent — a thin, type-coloured bar */}
@@ -55,7 +56,7 @@ export default function NodeShell({ data, icon, tint, kind, sub }: {
         type="source"
         position={Position.Bottom}
         className="!w-2 !h-2 !border-0"
-        style={{ background: tint, boxShadow: `0 0 0 2px #171c27` }}
+        style={{ background: tint, boxShadow: '0 0 0 2px var(--node-ring)' }}
       />
     </div>
   );

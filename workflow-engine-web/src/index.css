@@ -3,8 +3,25 @@
 @tailwind utilities;
 
 @layer base {
+  /* ── THEME TOKENS ───────────────────────────────────────────────────
+   * One neutral ramp, two palettes. The class names (gray-50 … gray-950)
+   * are semantic anchors in the code; only their resolved colours change.
+   * Dark:  low numbers = bright ink, high numbers = dark surfaces.
+   * Light: the ramp is inverted so the SAME classes read correctly —
+   *        low numbers = dark ink, high numbers = white/light surfaces.
+   * Values are space-separated RGB channels (Tailwind <alpha-value>).
+   */
   :root {
     color-scheme: dark;
+    --c-app: 18 21 27;          /* #12151b */
+    --c-accent: 109 116 232;    /* #6d74e8 */
+    --c-accent-hover: 130 136 240;
+    --g-50: 249 250 251;  --g-100: 243 244 246;  --g-200: 229 231 235;
+    --g-300: 209 213 219; --g-400: 156 163 175;  --g-500: 107 114 128;
+    --g-600: 75 85 99;    --g-700: 55 65 81;     --g-750: 37 42 53;
+    --g-800: 30 34 43;    --g-850: 25 29 37;     --g-900: 20 23 30;
+    --g-950: 3 7 18;
+
     --bg-app: #12151b;
     --bg-panel: #191d25;
     --bg-elevated: #1e222b;
@@ -16,6 +33,65 @@
     --accent-soft: rgba(109,116,232,0.15);
     --hairline: rgba(255,255,255,0.07);
     --ease-swift: cubic-bezier(0.2,0.8,0.2,1);
+    --scroll-thumb: #343b48;
+    --scroll-thumb-hover: #4a556b;
+
+    /* Canvas surface (designer + monitor flows) */
+    --canvas-bg: radial-gradient(ellipse at 50% 35%, #1b2130 0%, #171c27 55%, #12161e 100%);
+    --canvas-dot: #384159;
+    /* Designer node card floats ABOVE the dark canvas */
+    --node-bg: #262c3a;
+    --node-border: rgba(255,255,255,0.10);
+    --node-ring: #171c27;
+    --node-ink: #f2f5f9;
+    --node-sheen: rgba(255,255,255,0.03);
+    --node-shadow: inset 0 1px 0 rgba(255,255,255,0.09), 0 10px 26px rgba(0,0,0,0.45);
+    --metric-gradient: linear-gradient(180deg, #ffffff 0%, #b8c0cf 100%);
+    --card-top-hi: rgba(255,255,255,0.05);
+    --card-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    --card-hover-shadow: 0 12px 28px rgba(0,0,0,0.4);
+    --card-sheen: linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0) 55%);
+  }
+
+  html[data-theme='light'] {
+    color-scheme: light;
+    --c-app: 247 249 252;        /* #f7f9fc — matches the Flow Tree canvas */
+    --c-accent: 79 70 229;       /* indigo-600: readable on white */
+    --c-accent-hover: 99 102 241;
+    --g-50: 15 23 42;     --g-100: 30 41 59;     --g-200: 51 65 85;
+    --g-300: 71 85 105;   --g-400: 100 116 139;  --g-500: 120 138 162;
+    --g-600: 148 163 184; --g-700: 203 213 225;  --g-750: 226 232 240;
+    --g-800: 241 245 249; --g-850: 248 250 252;  --g-900: 252 253 254;
+    --g-950: 255 255 255;
+
+    --bg-app: #f7f9fc;
+    --bg-panel: #ffffff;
+    --bg-elevated: #f8fafc;
+    --ink-1: #1e293b;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --ink-4: #94a3b8;
+    --accent: #4f46e5;
+    --accent-soft: rgba(79,70,229,0.10);
+    --hairline: rgba(15,23,42,0.08);
+    --scroll-thumb: #cbd5e1;
+    --scroll-thumb-hover: #94a3b8;
+
+    /* Light canvas: soft blue-grey wash, like the Flow Tree page */
+    --canvas-bg: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #f4f7fb 55%, #eef2f8 100%);
+    --canvas-dot: #d3dce8;
+    /* Node card is white with a hairline border on the light canvas */
+    --node-bg: #ffffff;
+    --node-border: rgba(15,23,42,0.10);
+    --node-ring: #f4f7fb;
+    --node-ink: #1e293b;
+    --node-sheen: rgba(15,23,42,0.015);
+    --node-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 6px 18px rgba(15,23,42,0.10);
+    --metric-gradient: linear-gradient(180deg, #1e293b 0%, #475569 100%);
+    --card-top-hi: rgba(255,255,255,0.9);
+    --card-shadow: 0 1px 3px rgba(15,23,42,0.08);
+    --card-hover-shadow: 0 12px 28px rgba(15,23,42,0.13);
+    --card-sheen: linear-gradient(180deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 55%);
   }
 
   html, body, #root { height: 100%; }
@@ -35,13 +111,13 @@
   /* E2E relies on text-[10px] existing; keep the class, raise legibility. */
   .text-\[10px\] { font-size: 11px !important; }
 
-  * { scrollbar-width: thin; scrollbar-color: #3a4150 transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #343b48; border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: #4a556b; }
+  ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 
-  input, textarea, select { color-scheme: dark; }
+  input, textarea, select { color-scheme: inherit; }
   input:focus, textarea:focus, select:focus, button:focus-visible {
     outline: 2px solid rgba(109,116,232,0.7);
     outline-offset: 1px;
@@ -58,7 +134,7 @@
   /* Hero metric number */
   .metric-num {
     @apply text-[38px] font-semibold leading-none tracking-[-0.04em] tabular-nums;
-    background: linear-gradient(180deg, #ffffff 0%, #b8c0cf 100%);
+    background: var(--metric-gradient, linear-gradient(180deg, #ffffff 0%, #b8c0cf 100%));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -98,37 +174,38 @@
   /* Base elevated card: hairline border, top highlight, subtle sheen. */
   .surface {
     @apply bg-gray-800 border border-gray-700/80 rounded-lg;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 1px 2px rgba(0,0,0,0.2);
+    box-shadow: inset 0 1px 0 var(--card-top-hi), var(--card-shadow);
   }
   /* Interactive card — lifts and lights its border on hover. */
   .card-hover {
-    @apply bg-card-sheen rounded-xl border transition-all duration-200 ease-swift;
-    border-color: rgba(255,255,255,0.07);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 1px 2px rgba(0,0,0,0.2);
+    @apply rounded-xl border transition-all duration-200 ease-swift;
+    background: var(--card-sheen), rgb(var(--g-850));
+    border-color: rgb(var(--g-700) / 0.5);
+    box-shadow: inset 0 1px 0 var(--card-top-hi), var(--card-shadow);
   }
   .card-hover:hover {
     transform: translateY(-2px);
-    border-color: rgba(109,116,232,0.45);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.09), 0 12px 28px rgba(0,0,0,0.4), 0 0 0 1px rgba(109,116,232,0.12);
+    border-color: rgb(var(--c-accent) / 0.45);
+    box-shadow: inset 0 1px 0 var(--card-top-hi), var(--card-hover-shadow), 0 0 0 1px rgb(var(--c-accent) / 0.12);
   }
   /* Colored icon tile inside a card. */
   .icon-tile {
     @apply w-9 h-9 rounded-lg flex items-center justify-center shrink-0;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.09);
+    box-shadow: inset 0 1px 0 var(--card-top-hi);
   }
   .section-label { @apply eyebrow; }
 }
 
 /* ReactFlow controls / minimap: match the dark surface, no white flashes. */
 .react-flow__controls-button {
-  background: #252b3b !important;
-  border-color: #3a445c !important;
-  fill: #c4ccdb !important;
+  background: rgb(var(--g-750)) !important;
+  border-color: rgb(var(--g-700)) !important;
+  fill: rgb(var(--g-300)) !important;
 }
-.react-flow__controls-button:hover { background: #323a4e !important; }
+.react-flow__controls-button:hover { background: rgb(var(--g-700)) !important; }
 .react-flow__minimap {
-  background: #1b2130 !important;
-  border: 1px solid #3a445c !important;
+  background: rgb(var(--g-800)) !important;
+  border: 1px solid rgb(var(--g-700)) !important;
   border-radius: 8px !important;
 }
 .react-flow__attribution { background: transparent !important; opacity: 0.35; }
@@ -137,8 +214,9 @@
   outline: 2px solid #8288f0 !important;
   outline-offset: 2px;
 }
-/* Dot-grid dots should stay subtle but visible. */
-.react-flow__background pattern circle { fill: #3a445c; }
+/* Dot-grid dots should stay subtle but visible, in both themes.
+   The inline fill from ReactFlow's Background is overridden via CSS var. */
+.react-flow__background pattern circle { fill: var(--canvas-dot) !important; }
 
 /* ─────────────────────────────────────────────────────────────────────
    Auth gates — "Grid Auth Form" inspired split layout

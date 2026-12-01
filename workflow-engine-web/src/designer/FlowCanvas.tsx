@@ -357,7 +357,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
   }, [nodes, setNodes]);
 
   return (
-    <div ref={reactFlowWrapper} className="flex-1 h-full relative" style={{ minHeight: 400, background: 'radial-gradient(ellipse at 50% 35%, #1b2130 0%, #171c27 55%, #12161e 100%)' }}>
+    <div ref={reactFlowWrapper} data-flow-canvas className="flex-1 h-full relative" style={{ minHeight: 400, background: 'var(--canvas-bg)' }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

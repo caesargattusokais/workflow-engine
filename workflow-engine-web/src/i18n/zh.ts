@@ -1,5 +1,5 @@
 const zh = {
-  app: { designer: '设计器', monitor: '监控', dashboard: '看板', flowtree: '流程树', settings: 'AI 设置', settingsConfigured: 'AI 已配置', settingsNotConfigured: 'AI 未配置，点击设置' },
+  app: { designer: '设计器', monitor: '监控', dashboard: '看板', flowtree: '流程树', settings: 'AI 设置', settingsConfigured: 'AI 已配置', settingsNotConfigured: 'AI 未配置，点击设置', switchToLight: '切换到亮色主题', switchToDark: '切换到暗色主题' },
   flowtree: {
     title: '流程树',
     subtitle: '选择一个草稿，以卡片形式查看流程结构',

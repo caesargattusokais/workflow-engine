@@ -311,7 +311,7 @@ function Kpi({ label, value, icon, tone }: { label: string; value: number; icon:
       <div className="text-2xl font-bold leading-none tracking-tight mt-3"
         style={{
           fontSize: 38, fontWeight: 650, letterSpacing: '-0.04em',
-          background: 'linear-gradient(180deg,#ffffff,#b8c0cf)',
+          background: 'var(--metric-gradient, linear-gradient(180deg,#ffffff,#b8c0cf))',
           WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent',
         }}>{value}</div>
     </div>

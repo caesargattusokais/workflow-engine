@@ -3,21 +3,32 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // The whole neutral ramp is CSS-variable driven so one `data-theme`
+      // switch on <html> flips dark ↔ light. Class NAMES stay unchanged (E2E
+      // selectors rely on bg-gray-800 / -750 / ...) — only resolved colours
+      // change. Values are space-separated RGB channels so Tailwind opacity
+      // modifiers (bg-gray-800/70) keep working in both themes.
       colors: {
-        app: '#12151b',
+        app: 'rgb(var(--c-app) / <alpha-value>)',
         gray: {
-          // Linear-inspired neutral ramp. Class NAMES stay unchanged so the
-          // E2E selectors (bg-gray-800 / -750 / ...) keep working; only the
-          // values are remapped to a cooler, tighter blue-gray palette.
-          750: '#252a35',
-          800: '#1e222b',
-          850: '#191d25',
-          900: '#14171e',
+          50:  'rgb(var(--g-50) / <alpha-value>)',
+          100: 'rgb(var(--g-100) / <alpha-value>)',
+          200: 'rgb(var(--g-200) / <alpha-value>)',
+          300: 'rgb(var(--g-300) / <alpha-value>)',
+          400: 'rgb(var(--g-400) / <alpha-value>)',
+          500: 'rgb(var(--g-500) / <alpha-value>)',
+          600: 'rgb(var(--g-600) / <alpha-value>)',
+          700: 'rgb(var(--g-700) / <alpha-value>)',
+          750: 'rgb(var(--g-750) / <alpha-value>)',
+          800: 'rgb(var(--g-800) / <alpha-value>)',
+          850: 'rgb(var(--g-850) / <alpha-value>)',
+          900: 'rgb(var(--g-900) / <alpha-value>)',
+          950: 'rgb(var(--g-950) / <alpha-value>)',
         },
         accent: {
-          DEFAULT: '#6d74e8',
-          hover: '#8288f0',
-          soft: 'rgba(109,116,232,0.15)',
+          DEFAULT: 'rgb(var(--c-accent) / <alpha-value>)',
+          hover:   'rgb(var(--c-accent-hover) / <alpha-value>)',
+          soft:    'rgb(var(--c-accent) / 0.15)',
         },
       },
       fontFamily: {

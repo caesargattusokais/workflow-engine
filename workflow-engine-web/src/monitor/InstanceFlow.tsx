@@ -67,7 +67,7 @@ export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center" style={{ minHeight: 300, background: 'radial-gradient(ellipse at 50% 35%, #1b2130 0%, #171c27 55%, #12161e 100%)' }}>
+      <div className="flex-1 flex items-center justify-center" style={{ minHeight: 300, background: 'var(--canvas-bg)' }}>
         <div className="text-center">
           <div className="text-red-400 text-sm mb-2">{t.monitor.loadFlowFailed}</div>
           <div className="text-gray-500 text-xs">{error}</div>
@@ -78,7 +78,7 @@ export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node
 
   if (!nodes || nodes.length === 0) {
     return (
-      <div className="flex-1 flex flex-col" style={{ minHeight: 300, background: 'radial-gradient(circle at 50% 42%, rgba(109,116,232,0.09), transparent 55%), radial-gradient(ellipse at 50% 35%, #1b2130 0%, #171c27 55%, #12161e 100%)' }}>
+      <div className="flex-1 flex flex-col" style={{ minHeight: 300, background: 'var(--canvas-bg)' }}>
         <EmptyStateArt
           art="flow"
           title={t.monitor.selectInstance}
@@ -89,7 +89,7 @@ export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node
   }
 
   return (
-    <div className="flex-1 h-full" style={{ minHeight: 300, background: 'radial-gradient(ellipse at 50% 35%, #1b2130 0%, #171c27 55%, #12161e 100%)' }}>
+    <div className="flex-1 h-full" style={{ minHeight: 300, background: 'var(--canvas-bg)' }}>
       <ReactFlow nodes={safeNodes} edges={safeEdges} nodeTypes={nodeTypes}
         onInit={(rf: any) => { rfRef.current = rf; }}
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}>
