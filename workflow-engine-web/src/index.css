@@ -798,10 +798,13 @@ html[data-theme='light'] .auth-back { color: #64748b; }
 html[data-theme='light'] .auth-back:hover { color: #1e293b; }
 
 /* Theme toggle on the auth gate (the app header is not rendered here). */
-.auth-theme-toggle {
+.auth-top-controls {
   position: absolute;
   top: 18px; right: 18px;
   z-index: 3;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.auth-theme-toggle {
   width: 32px; height: 32px;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 8px;
@@ -812,6 +815,26 @@ html[data-theme='light'] .auth-back:hover { color: #1e293b; }
   transition: color .18s, background .18s, border-color .18s;
 }
 .auth-theme-toggle:hover { color: #c9d1e0; background: rgba(255,255,255,.10); }
+.auth-lang-toggle {
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 32px; padding: 3px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.09);
+}
+.auth-lang-toggle button {
+  height: 24px; min-width: 30px; padding: 0 7px;
+  border-radius: 5px;
+  font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  color: #8791a5; background: transparent;
+  cursor: pointer;
+  transition: color .18s, background .18s;
+}
+.auth-lang-toggle button:hover { color: #c9d1e0; background: rgba(255,255,255,.10); }
+.auth-lang-toggle button.active {
+  color: #eef2ff; background: #4f46e5;
+}
+.auth-lang-toggle button.active:hover { background: #4338ca; }
 html[data-theme='light'] .auth-theme-toggle {
   color: #64748b;
   background: #ffffff;
@@ -822,3 +845,13 @@ html[data-theme='light'] .auth-theme-toggle:hover {
   background: #f1f5f9;
   border-color: #cbd5e1;
 }
+html[data-theme='light'] .auth-lang-toggle {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+html[data-theme='light'] .auth-lang-toggle button { color: #64748b; }
+html[data-theme='light'] .auth-lang-toggle button:hover { color: #2563eb; background: #f1f5f9; }
+html[data-theme='light'] .auth-lang-toggle button.active {
+  color: #ffffff; background: #2563eb;
+}
+html[data-theme='light'] .auth-lang-toggle button.active:hover { background: #1d4ed8; }
