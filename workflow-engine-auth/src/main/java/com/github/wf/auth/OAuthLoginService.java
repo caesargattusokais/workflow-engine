@@ -94,13 +94,13 @@ public class OAuthLoginService {
             q.put("response_type", "code");
             q.put("scope", String.join(" ", scopes(cfg, List.of("read:user", "user:email"))));
             q.put("allow_signup", "true");
-            return GITHUB_AUTHORIZE + "?" + query(q);
+            return cfg.authorizeUrl(GITHUB_AUTHORIZE) + "?" + query(q);
         }
         q.put("response_type", "code");
         q.put("scope", String.join(" ", scopes(cfg, List.of("openid", "email", "profile"))));
         q.put("prompt", "select_account");
         q.put("access_type", "offline");
-        return GOOGLE_AUTHORIZE + "?" + query(q);
+        return cfg.authorizeUrl(GOOGLE_AUTHORIZE) + "?" + query(q);
     }
 
     private static List<String> scopes(AuthProperties.OAuthProvider cfg, List<String> defaults) {
@@ -119,11 +119,11 @@ public class OAuthLoginService {
         form.put("client_secret", cfg.getClientSecret());
         form.put("redirect_uri", callbackUrl);
         if (GITHUB.equals(provider)) {
-            String body = httpPostForm(GITHUB_TOKEN, form, Map.of("Accept", "application/json"));
+            String body = httpPostForm(cfg.tokenUrl(GITHUB_TOKEN), form, Map.of("Accept", "application/json"));
             String token = string(json(body), "access_token");
             if (token == null || token.isBlank()) throw new OAuthLoginException("exchange_failed");
 
-            Map<String, Object> user = json(httpGetJson(GITHUB_USER,
+            Map<String, Object> user = json(httpGetJson(cfg.userInfoUrl(GITHUB_USER),
                     Map.of("Authorization", "Bearer " + token,
                             "Accept", "application/vnd.github+json",
                             "User-Agent", "workflow-engine-auth")));
@@ -133,7 +133,7 @@ public class OAuthLoginService {
             if (email == null || email.isBlank()) {
                 // GitHub hides the primary email unless user:email was granted.
                 try {
-                    String emailsJson = httpGetJson(GITHUB_EMAILS,
+                    String emailsJson = httpGetJson(cfg.emailUrl(GITHUB_EMAILS),
                             Map.of("Authorization", "Bearer " + token,
                                     "Accept", "application/vnd.github+json",
                                     "User-Agent", "workflow-engine-auth"));
@@ -153,10 +153,10 @@ public class OAuthLoginService {
         }
 
         form.put("grant_type", "authorization_code");
-        String body = httpPostForm(GOOGLE_TOKEN, form, Map.of());
+        String body = httpPostForm(cfg.tokenUrl(GOOGLE_TOKEN), form, Map.of());
         String token = string(json(body), "access_token");
         if (token == null || token.isBlank()) throw new OAuthLoginException("exchange_failed");
-        Map<String, Object> info = json(httpGetJson(GOOGLE_USERINFO,
+        Map<String, Object> info = json(httpGetJson(cfg.userInfoUrl(GOOGLE_USERINFO),
                 Map.of("Authorization", "Bearer " + token)));
         String subject = str(info.get("sub"));
         if (subject == null) throw new OAuthLoginException("exchange_failed");

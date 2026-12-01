@@ -70,6 +70,14 @@ public class AuthProperties {
         private String clientId = "";
         private String clientSecret = "";
         private List<String> scopes = new ArrayList<>();
+        /* Optional endpoint overrides — point these at a local mock provider to
+         * exercise the whole flow offline. Blank = use the built-in real endpoint.
+         * authorizeUrl is opened by the BROWSER; token/userInfo/email are called
+         * by the SERVER (use host.docker.internal when the app runs in Docker). */
+        private String authorizeUrl = "";
+        private String tokenUrl = "";
+        private String userInfoUrl = "";
+        private String emailUrl = "";
 
         /** A provider is usable only when both credentials are configured. */
         public boolean enabled() {
@@ -77,12 +85,29 @@ public class AuthProperties {
                     && clientSecret != null && !clientSecret.isBlank();
         }
 
+        private static String pick(String override, String fallback) {
+            return override != null && !override.isBlank() ? override : fallback;
+        }
+
+        public String authorizeUrl(String fallback) { return pick(authorizeUrl, fallback); }
+        public String tokenUrl(String fallback) { return pick(tokenUrl, fallback); }
+        public String userInfoUrl(String fallback) { return pick(userInfoUrl, fallback); }
+        public String emailUrl(String fallback) { return pick(emailUrl, fallback); }
+
         public String getClientId() { return clientId; }
         public void setClientId(String clientId) { this.clientId = clientId; }
         public String getClientSecret() { return clientSecret; }
         public void setClientSecret(String clientSecret) { this.clientSecret = clientSecret; }
         public List<String> getScopes() { return scopes; }
         public void setScopes(List<String> scopes) { this.scopes = scopes; }
+        public String getAuthorizeUrl() { return authorizeUrl; }
+        public void setAuthorizeUrl(String authorizeUrl) { this.authorizeUrl = authorizeUrl; }
+        public String getTokenUrl() { return tokenUrl; }
+        public void setTokenUrl(String tokenUrl) { this.tokenUrl = tokenUrl; }
+        public String getUserInfoUrl() { return userInfoUrl; }
+        public void setUserInfoUrl(String userInfoUrl) { this.userInfoUrl = userInfoUrl; }
+        public String getEmailUrl() { return emailUrl; }
+        public void setEmailUrl(String emailUrl) { this.emailUrl = emailUrl; }
     }
 
     private List<User> users = new ArrayList<>();

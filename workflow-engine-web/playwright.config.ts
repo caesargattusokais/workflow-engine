@@ -5,6 +5,12 @@ import { defineConfig, devices } from '@playwright/test';
 const API_PORT = Number(process.env.E2E_API_PORT || 8080);
 const UI_PORT = Number(process.env.E2E_UI_PORT || 3000);
 
+// E2E_MOCK_OAUTH=1 wires the GitHub provider to the local mock OAuth service
+// (docker/mock-oauth.js) so the full authorize → consent → callback → sign-in
+// flow runs offline. Without it the provider stays unconfigured, matching prod.
+const MOCK_OAUTH = process.env.E2E_MOCK_OAUTH === '1';
+const MOCK_OAUTH_PORT = Number(process.env.E2E_MOCK_OAUTH_PORT || 9997);
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -50,11 +56,28 @@ export default defineConfig({
         // E2E API helpers use the legacy X-User-Id header to switch tenants.
         // Opt in explicitly here; production defaults to header-compat disabled.
         + '--auth.header-compat-enabled=true '
-        + '--ai.base-url=http://127.0.0.1:9999/v1 --ai.api-key=stub --ai.model=stub-model',
+        + '--ai.base-url=http://127.0.0.1:9999/v1 --ai.api-key=stub --ai.model=stub-model'
+        + (MOCK_OAUTH ? ' '
+          + '--auth.oauth.redirect-base=http://localhost:' + UI_PORT + ' '
+          + '--auth.oauth.github.client-id=local-mock '
+          + '--auth.oauth.github.client-secret=local-mock '
+          + `--auth.oauth.github.authorize-url=http://localhost:${MOCK_OAUTH_PORT}/login/oauth/authorize `
+          + `--auth.oauth.github.token-url=http://localhost:${MOCK_OAUTH_PORT}/login/oauth/access_token `
+          + `--auth.oauth.github.user-info-url=http://localhost:${MOCK_OAUTH_PORT}/user `
+          + `--auth.oauth.github.email-url=http://localhost:${MOCK_OAUTH_PORT}/user/emails `
+          + '--auth.oauth.github.scopes=read:user,user:email'
+          : ''),
       port: API_PORT,
       timeout: 30000,
       reuseExistingServer: !process.env.CI,
     },
+    ...(MOCK_OAUTH ? [{
+      // GitHub-compatible local OAuth provider (docker/mock-oauth.js).
+      command: `node ../docker/mock-oauth.js ${MOCK_OAUTH_PORT}`,
+      port: MOCK_OAUTH_PORT,
+      timeout: 15000,
+      reuseExistingServer: !process.env.CI,
+    }] : []),
     {
       command: 'npm run dev',
       port: UI_PORT,
