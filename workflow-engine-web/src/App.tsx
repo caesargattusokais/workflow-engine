@@ -162,7 +162,7 @@ export default function App() {
         <button onClick={() => setShowAiConfig(true)}
           title={aiConfigured === false ? t.app.settingsNotConfigured : t.app.settingsConfigured}
           className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-gray-800 hover:bg-gray-700
-            border border-gray-700/70 text-gray-300 hover:text-white text-xs font-medium transition-colors">
+            border border-gray-700/70 text-gray-300 hover:text-gray-50 text-xs font-medium transition-colors">
           <Settings2 size={14} strokeWidth={2} />
           <span className="sr-only">⚙</span>
           <span>{t.app.settings}</span>
@@ -174,7 +174,7 @@ export default function App() {
           title={theme === 'dark' ? t.app.switchToLight : t.app.switchToDark}
           aria-label={theme === 'dark' ? t.app.switchToLight : t.app.switchToDark}
           data-theme-toggle
-          className="w-7 h-7 rounded-md flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-700 transition-colors">
+          className="w-7 h-7 rounded-md flex items-center justify-center text-gray-400 hover:text-gray-50 hover:bg-gray-700 transition-colors">
           {theme === 'dark' ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
         </button>
         <LanguageSwitcher />

@@ -549,7 +549,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
                   } : e));
                   setMenu(null);
                 }}
-                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-gray-700 ${t === curType ? 'text-white' : 'text-gray-400'}`}>
+                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-gray-700 ${t === curType ? 'text-gray-50' : 'text-gray-400'}`}>
                   {t === curType ? `● ${t}` : `  ${t}`}
                 </button>
               ))}
@@ -571,7 +571,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
               </div>
               {!!(edge?.data as any)?.bend && (
                 <button onClick={() => resetGeometry(menu.edgeId!)}
-                  className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-700 hover:text-white transition-colors">
+                  className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-700 hover:text-gray-50 transition-colors">
                   {lang === 'zh' ? '↺ 重置线形调整' : '↺ Reset shape adjustment'}
                 </button>
               )}

@@ -164,7 +164,7 @@ export default function TaskPanel({ tasks, onComplete, onReject }:
             <div key={task.id} className="bg-gray-750/50 border border-gray-700/60 rounded-lg overflow-hidden">
               <div className="flex items-center gap-3 px-3 py-2">
                 <button
-                  className="flex items-center gap-1.5 text-xs text-gray-200 font-medium hover:text-white min-w-0"
+                  className="flex items-center gap-1.5 text-xs text-gray-200 font-medium hover:text-gray-50 min-w-0"
                   onClick={() => {
                     const next = expanded ? null : task.id;
                     setOpenId(next);

@@ -160,24 +160,24 @@ export default function DraftList({ drafts, activeId, instanceSummary,
             {draftMenu.draft.name}
           </div>
           <button onClick={() => { onViewYaml(draftMenu.draft); setDraftMenu(null); }}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-gray-50 flex items-center gap-2">
             <FileCode size={13} /> {t.designer.viewYaml}
           </button>
           <button onClick={() => { onDownloadYaml(draftMenu.draft); setDraftMenu(null); }}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-gray-50 flex items-center gap-2">
             <Download size={13} /> {t.designer.downloadYaml}
           </button>
           <div className="border-t border-gray-700 my-1" />
           <button onClick={() => { onCopy(draftMenu.draft.id); setDraftMenu(null); }}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-gray-50 flex items-center gap-2">
             <Copy size={13} /> {t.designer.copy}
           </button>
           <button onClick={() => openShare(draftMenu.draft)}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-gray-50 flex items-center gap-2">
             <Share2 size={13} /> {t.designer.shareToGroup}
           </button>
           <button onClick={() => { onRename(draftMenu.draft.id); setDraftMenu(null); }}
-            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+            className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-700 hover:text-gray-50 flex items-center gap-2">
             <Pencil size={13} /> {t.designer.rename}
           </button>
           <button onClick={() => { onDelete(draftMenu.draft.id); setDraftMenu(null); }}

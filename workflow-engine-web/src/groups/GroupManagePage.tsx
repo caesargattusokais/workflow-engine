@@ -89,14 +89,14 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
   const canManage = (g: GroupView) => g.groupAdmin || isGlobalAdmin;
 
   return (
-    <div className="h-full overflow-auto bg-gray-900 p-6 text-slate-200">
+    <div className="h-full overflow-auto bg-gray-900 p-6 text-gray-100">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h1 className="text-lg font-semibold text-white flex items-center gap-2">
-              <Users size={18} className="text-blue-400" />{t.groups.title}
+            <h1 className="text-lg font-semibold text-gray-50 flex items-center gap-2">
+              <Users size={18} className="text-blue-600" />{t.groups.title}
             </h1>
-            <p className="text-xs text-slate-400 mt-1">{t.groups.subtitle}</p>
+            <p className="text-xs text-gray-400 mt-1">{t.groups.subtitle}</p>
           </div>
           <button onClick={load} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs
             bg-gray-800 hover:bg-gray-700 border border-gray-700">
@@ -106,20 +106,20 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
 
         {/* Pending invitations addressed to me — joining always needs my consent */}
         {invites.length > 0 && (
-          <div className="mb-5 rounded-lg border border-blue-700/60 bg-blue-950/40 p-4">
-            <h2 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
-              <MailCheck size={14} className="text-blue-400" />{t.groups.pendingInvites}
+          <div className="mb-5 rounded-lg border border-accent/30 bg-accent/10 p-4">
+            <h2 className="text-sm font-medium text-gray-50 mb-3 flex items-center gap-2">
+              <MailCheck size={14} className="text-blue-600" />{t.groups.pendingInvites}
             </h2>
             <div className="space-y-2">
               {invites.map(inv => (
                 <div key={inv.id} className="flex items-center gap-2 px-3 py-2 rounded bg-gray-800/70 text-xs">
-                  <span className="flex-1 text-slate-200">
+                  <span className="flex-1 text-gray-100">
                     {t.groups.invitedYou.replace('{inviter}', inv.inviter).replace('{group}', inv.groupName || inv.groupId)}
                   </span>
                   <button disabled={busy}
                     onClick={() => run(() => acceptInvitation(inv.id), t.groups.inviteAccepted)
                       .then(ok => { if (ok) setCurrentGroup(inv.groupId); })}
-                    className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-medium">
+                    className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">
                     {t.groups.accept}
                   </button>
                   <button disabled={busy} onClick={() => run(() => rejectInvitation(inv.id), t.groups.inviteRejected)}
@@ -134,36 +134,36 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
 
         {/* Any signed-in user can create a group and becomes its first admin */}
         <div className="mb-5 rounded-lg border border-gray-700 bg-gray-850/60 p-4">
-            <h2 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
-              <Plus size={14} className="text-emerald-400" />{t.groups.create}
+            <h2 className="text-sm font-medium text-gray-50 mb-3 flex items-center gap-2">
+              <Plus size={14} className="text-emerald-600" />{t.groups.create}
             </h2>
             <div className="flex flex-wrap gap-2 items-end">
-              <label className="flex flex-col gap-1 text-[11px] text-slate-400">
+              <label className="flex flex-col gap-1 text-[11px] text-gray-400">
                 {t.groups.id}
                 <input value={newId} onChange={e => setNewId(e.target.value)}
-                  placeholder="group-gamma" className="w-40 px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs text-slate-100 outline-none focus:border-blue-500" />
+                  placeholder="group-gamma" className="w-40 px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs text-gray-50 outline-none focus:border-blue-500" />
               </label>
-              <label className="flex flex-col gap-1 text-[11px] text-slate-400">
+              <label className="flex flex-col gap-1 text-[11px] text-gray-400">
                 {t.groups.name}
                 <input value={newName} onChange={e => setNewName(e.target.value)}
-                  className="w-44 px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs text-slate-100 outline-none focus:border-blue-500" />
+                  className="w-44 px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs text-gray-50 outline-none focus:border-blue-500" />
               </label>
-              <label className="flex flex-col gap-1 text-[11px] text-slate-400 flex-1 min-w-[180px]">
+              <label className="flex flex-col gap-1 text-[11px] text-gray-400 flex-1 min-w-[180px]">
                 {t.groups.description}
                 <input value={newDesc} onChange={e => setNewDesc(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs text-slate-100 outline-none focus:border-blue-500" />
+                  className="w-full px-2 py-1.5 rounded bg-gray-800 border border-gray-700 text-xs text-gray-50 outline-none focus:border-blue-500" />
               </label>
               <button disabled={busy || !newId.trim()} onClick={doCreate}
-                className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-xs font-medium">
+                className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-medium">
                 {t.groups.createBtn}
               </button>
             </div>
-            <p className="text-[10px] text-slate-500 mt-2">{t.groups.idHint}</p>
+            <p className="text-[10px] text-gray-500 mt-2">{t.groups.idHint}</p>
         </div>
 
         {groups.length === 0 && (
-          <div className="rounded-lg border border-dashed border-gray-700 p-10 text-center text-sm text-slate-400">
-            {t.groups.empty}<br /><span className="text-xs text-slate-500">{t.groups.emptyHint}</span>
+          <div className="rounded-lg border border-dashed border-gray-700 p-10 text-center text-sm text-gray-400">
+            {t.groups.empty}<br /><span className="text-xs text-gray-500">{t.groups.emptyHint}</span>
           </div>
         )}
 
@@ -179,13 +179,13 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
             return (
               <div key={g.group.id} className="rounded-lg border border-gray-700 bg-gray-850/50 overflow-hidden">
                 <button onClick={() => toggle(g.group.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-800/60">
-                  <ChevronDown size={14} className={`text-slate-500 transition-transform ${opened ? 'rotate-180' : ''}`} />
+                  <ChevronDown size={14} className={`text-gray-500 transition-transform ${opened ? 'rotate-180' : ''}`} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-white truncate">{g.group.name}</div>
-                    <div className="text-[11px] text-slate-500 truncate">{g.group.id}{g.group.description ? ` · ${g.group.description}` : ''}</div>
+                    <div className="text-sm font-medium text-gray-50 truncate">{g.group.name}</div>
+                    <div className="text-[11px] text-gray-500 truncate">{g.group.id}{g.group.description ? ` · ${g.group.description}` : ''}</div>
                   </div>
-                  <span className="text-[11px] text-slate-400">{g.memberCount} {t.groups.people}</span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] ${g.groupAdmin ? 'bg-amber-500/20 text-amber-300' : isMemberOf(g) ? 'bg-blue-500/20 text-blue-300' : 'bg-gray-700 text-slate-300'}`}>
+                  <span className="text-[11px] text-gray-400">{g.memberCount} {t.groups.people}</span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] ${g.groupAdmin ? 'bg-amber-500/20 text-amber-600' : isMemberOf(g) ? 'bg-blue-500/20 text-blue-600' : 'bg-gray-700 text-gray-300'}`}>
                     {g.groupAdmin ? t.groups.roleAdmin : isMemberOf(g) ? t.groups.roleMember : t.groups.roleOutsider}
                   </span>
                 </button>
@@ -201,29 +201,29 @@ export default function GroupManagePage({ currentUser, onMembershipChanged }: Pr
                             .map(c => <option key={c.username} value={c.username}>{c.displayName} ({c.username})</option>)}
                         </select>
                         <button disabled={busy || !chosen} onClick={() => run(() => inviteGroupMember(g.group.id, chosen), t.groups.inviteSent)}
-                          className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-xs">
+                          className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-xs">
                           {t.groups.invite}
                         </button>
                       </div>
                     )}
 
                     <div className="space-y-1">
-                      {list.length === 0 && <div className="text-xs text-slate-500">{t.groups.noMembers}</div>}
+                      {list.length === 0 && <div className="text-xs text-gray-500">{t.groups.noMembers}</div>}
                       {list.map(m => (
                         <div key={m.username} className="flex items-center gap-2 px-2 py-1.5 rounded bg-gray-800/60 text-xs">
-                          <span className="flex-1 text-slate-200">{m.displayName} <span className="text-slate-500">({m.username})</span></span>
-                          {m.groupAdmin && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">{t.groups.roleAdmin}</span>}
+                          <span className="flex-1 text-gray-100">{m.displayName} <span className="text-gray-500">({m.username})</span></span>
+                          {m.groupAdmin && <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 text-[10px]">{t.groups.roleAdmin}</span>}
                           {canManage(g) && (
                             <button disabled={busy} title={m.groupAdmin ? t.groups.revokeAdmin : t.groups.makeAdmin}
                               onClick={() => run(() => setGroupAdmin(g.group.id, m.username, !m.groupAdmin), t.groups.adminUpdated)}
-                              className="p-1 rounded hover:bg-gray-700 text-slate-400 hover:text-amber-300">
+                              className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-amber-300">
                               <Shield size={13} />
                             </button>
                           )}
                           {canManage(g) && !(m.groupAdmin && !isGlobalAdmin) && (
                             <button disabled={busy} title={t.groups.remove}
                               onClick={() => run(() => removeGroupMember(g.group.id, m.username), t.groups.memberRemoved)}
-                              className="p-1 rounded hover:bg-gray-700 text-slate-400 hover:text-red-400">
+                              className="p-1 rounded hover:bg-gray-700 text-gray-400 hover:text-red-400">
                               <UserMinus size={13} />
                             </button>
                           )}
