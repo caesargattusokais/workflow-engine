@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { LogIn, UserRound, LockKeyhole, Eye, EyeOff, Loader2, AlertCircle, Terminal } from 'lucide-react';
+import { LogIn, UserRound, LockKeyhole, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import AuthShell, { AuthField } from './AuthShell';
 import { login, type LoginUser } from '../api/client';
 
@@ -16,12 +16,6 @@ export default function LoginPage({ onSuccess, onRegister, registrationEnabled =
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  const fillDemo = (u: string, p: string) => {
-    setUsername(u);
-    setPassword(p);
-    setError('');
-  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -50,30 +44,14 @@ export default function LoginPage({ onSuccess, onRegister, registrationEnabled =
         ? '使用团队账号继续，会话将在本机安全保存'
         : 'Use your team account — your session is kept securely on this device'}
       footer={
-        <>
-          <div className="auth-demo">
-            <div className="auth-demo-head">
-              <Terminal size={12} strokeWidth={1.9} />
-              {zh ? '演示账号 · 点击填入' : 'Demo accounts · click to fill'}
-            </div>
-            <div className="auth-demo-grid">
-              <button type="button" className="auth-demo-chip" onClick={() => fillDemo('admin', 'admin123')}>
-                admin / admin123
-              </button>
-              <button type="button" className="auth-demo-chip" onClick={() => fillDemo('testuser', 'test123')}>
-                testuser / test123
-              </button>
-            </div>
-          </div>
-          {registrationEnabled && onRegister && (
-            <p className="auth-switch" style={{ marginTop: 18 }}>
-              {zh ? '还没有账号？' : 'No account yet?'}{' '}
-              <button type="button" onClick={onRegister} className="auth-link">
-                {zh ? '立即注册' : 'Sign up'}
-              </button>
-            </p>
-          )}
-        </>
+        registrationEnabled && onRegister ? (
+          <p className="auth-switch">
+            {zh ? '还没有账号？' : 'No account yet?'}{' '}
+            <button type="button" onClick={onRegister} className="auth-link">
+              {zh ? '立即注册' : 'Sign up'}
+            </button>
+          </p>
+        ) : undefined
       }>
       <form onSubmit={submit}>
         <AuthField icon={UserRound} label={zh ? '用户名' : 'Username'} htmlFor="login-username">
