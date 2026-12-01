@@ -41,7 +41,7 @@ test.describe('Edge geometry handles', () => {
     // Select the first rendered edge — handle appears only for selected edges.
     const firstEdgePath = page.locator('.react-flow__edge').first().locator('.react-flow__edge-path');
     await firstEdgePath.click({ force: true });
-    const handle = page.locator('[data-edge-handle] > div').first();
+    const handle = page.locator('[data-edge-handle]').first();
     await expect(handle).toBeVisible({ timeout: 5000 });
 
     const box = await handle.boundingBox();

@@ -10,7 +10,8 @@ import { nodeTypes } from './nodes';
 import AdjustableEdge, { DEFAULT_BEND, type BendConfig } from './AdjustableEdge';
 import {
   EDGE_STYLES, getEdgeStyle, getEdgeMarker, styleEdgeForType,
-  EDGE_SHAPES, getEdgeShape, shapeEdge, DEFAULT_EDGE_SHAPE, type EdgeShape,
+  EDGE_SHAPES, getEdgeShape, shapeEdge, DEFAULT_EDGE_SHAPE,
+  type EdgeShape, type Waypoint,
 } from './edgeStyles';
 
 // Every edge uses the custom component; the shape is carried in data.edgeShape.
@@ -51,26 +52,26 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     return () => window.removeEventListener('click', close);
   }, []);
 
-  // ── Edge handle drag → bend geometry ──────────────────────────
+  // ── Edge geometry: preset bends + free waypoints ──────────────
   // AdjustableEdge emits pointer deltas in screen px; convert to flow units
-  // with the live zoom, map to the shape's parameter, and write back to data.
+  // with the live zoom and write back to the edge's data so drafts persist it.
   useEffect(() => {
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    const zoom = () => rfInstance.current?.getZoom?.() || 1;
+
+    // Preset shape: one grip maps to curvature / offset + stepPosition.
     type DragDetail = {
       id: string; dx: number; dy: number;
       base: Required<BendConfig>; shape: EdgeShape;
     };
     const onBendDrag = (evt: Event) => {
       const { id, dx, dy, base, shape } = (evt as CustomEvent<DragDetail>).detail;
-      const zoom = rfInstance.current?.getZoom?.() || 1;
-      const fx = dx / zoom, fy = dy / zoom;
+      const fx = dx / zoom(), fy = dy / zoom();
       let bend: BendConfig;
       if (shape === 'default') {
-        // Curvature grows with horizontal drag; vertical drag adds a smaller
-        // amount so either direction feels responsive on left-to-right flows.
         const mag = Math.max(Math.abs(fx), Math.abs(fy) * 0.6);
         bend = { curvature: clamp(base.curvature + mag / 180, 0.05, 1) };
       } else {
-        // Offset = bend distance from endpoints; stepPosition = bend location.
         bend = {
           offset: clamp(base.offset + Math.abs(fx) * Math.sign(fx || 1) / 2, 8, 120),
           stepPosition: clamp(base.stepPosition + fy / 240, 0.1, 0.9),
@@ -79,9 +80,48 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
       setEdges(edgesRef.current.map(e => e.id === id
         ? { ...e, data: { ...e.data, bend: { ...base, ...bend } } } : e));
     };
-    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+    // Free routing: drag one waypoint to an absolute flow position.
+    type PointDrag = { id: string; index: number; dx: number; dy: number; base: Waypoint[] };
+    const onPointDrag = (evt: Event) => {
+      const { id, index, dx, dy, base } = (evt as CustomEvent<PointDrag>).detail;
+      if (!base[index]) return;
+      const x = clamp(base[index].x + dx / zoom(), -20000, 20000);
+      const y = clamp(base[index].y + dy / zoom(), -20000, 20000);
+      const waypoints = base.map((p, i) => i === index ? { x, y } : p);
+      setEdges(edgesRef.current.map(e => e.id === id
+        ? { ...e, data: { ...e.data, waypoints } } : e));
+    };
+
+    // Insert at segment `index`: 0 = before first waypoint, n = after last.
+    type PointAdd = { id: string; index: number; x: number; y: number };
+    const onPointAdd = (evt: Event) => {
+      const { id, index, x, y } = (evt as CustomEvent<PointAdd>).detail;
+      setEdges(edgesRef.current.map(e => e.id === id ? (() => {
+        const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
+        const at = clamp(index, 0, wps.length);
+        return { ...e, data: { ...e.data, waypoints: [...wps.slice(0, at), { x, y }, ...wps.slice(at)] } };
+      })() : e));
+    };
+
+    const onPointRemove = (evt: Event) => {
+      const { id, index } = (evt as CustomEvent<{ id: string; index: number }>).detail;
+      setEdges(edgesRef.current.map(e => e.id === id ? (() => {
+        const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
+        return { ...e, data: { ...e.data, waypoints: wps.filter((_, i) => i !== index) } };
+      })() : e));
+    };
+
     window.addEventListener('wf-edge-bend-drag', onBendDrag);
-    return () => window.removeEventListener('wf-edge-bend-drag', onBendDrag);
+    window.addEventListener('wf-edge-point-drag', onPointDrag);
+    window.addEventListener('wf-edge-point-add', onPointAdd);
+    window.addEventListener('wf-edge-point-remove', onPointRemove);
+    return () => {
+      window.removeEventListener('wf-edge-bend-drag', onBendDrag);
+      window.removeEventListener('wf-edge-point-drag', onPointDrag);
+      window.removeEventListener('wf-edge-point-add', onPointAdd);
+      window.removeEventListener('wf-edge-point-remove', onPointRemove);
+    };
   }, [setEdges]);
 
   // Keep the latest edges in a ref so the window event listener above always
@@ -213,9 +253,9 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
   }, [edges, setEdges]);
 
   /** Remove per-edge geometry overrides — back to the shape's default. */
-  const resetBend = useCallback((edgeId: string) => {
+  const resetGeometry = useCallback((edgeId: string) => {
     setEdges(edges.map(e => e.id === edgeId
-      ? { ...e, data: { ...e.data, bend: undefined } } : e));
+      ? { ...e, data: { ...e.data, bend: undefined, waypoints: undefined } } : e));
     setMenu(null);
   }, [edges, setEdges]);
 
@@ -320,8 +360,8 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
             );
           })}
         </div>
-        <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70">
-          {lang === 'zh' ? '选中连线可拖圆点调曲率 · 左下角切换线型' : 'Select edge → drag dot to adjust · switch shape at bottom-left'}
+        <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70 max-w-[190px] leading-relaxed">
+          {lang === 'zh' ? '选中连线：拖折点移动 · 点 + 加折点 · 双击删折点 · 左下角切线型' : 'Select edge → drag bend / + to add / dbl-click to remove · switch shape at bottom-left'}
         </div>
       </div>
 
@@ -455,8 +495,8 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
                   </button>
                 ))}
               </div>
-              {(edge?.data as any)?.bend && (
-                <button onClick={() => resetBend(menu.edgeId!)}
+              {((edge?.data as any)?.bend || (edge?.data as any)?.waypoints?.length > 0) && (
+                <button onClick={() => resetGeometry(menu.edgeId!)}
                   className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-700 hover:text-white transition-colors">
                   {lang === 'zh' ? '↺ 重置线形调整' : '↺ Reset shape adjustment'}
                 </button>

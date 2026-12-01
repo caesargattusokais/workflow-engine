@@ -25,8 +25,8 @@ test.describe('Edge shape switching', () => {
       return { shapes, roundTrip, fallback: m.getEdgeShape({ data: { edgeType: 'result' } }) };
     });
 
-    expect(result.shapes).toHaveLength(4);
-    expect(new Set(result.shapes).size).toBe(4);
+    expect(result.shapes).toHaveLength(5);
+    expect(new Set(result.shapes).size).toBe(5);
     for (const r of result.roundTrip) {
       // Shape lives in data.edgeShape; ReactFlow type stays whatever the caller
       // had (FlowCanvas normalises all edges to the `adjustable` component).
@@ -34,8 +34,8 @@ test.describe('Edge shape switching', () => {
       expect(r.readBack, `${r.shape} read-back`).toBe(r.shape);
       expect(r.icon, `${r.shape} icon path`).toBeTruthy();
     }
-    expect(new Set(result.roundTrip.map(r => r.icon)).size).toBe(4);
-    expect(result.fallback).toBe('smoothstep');
+    expect(new Set(result.roundTrip.map(r => r.icon)).size).toBe(5);
+    expect(result.fallback).toBe('free');
   });
 
   test('imported template edges default to smoothstep', async ({ page }) => {
@@ -58,7 +58,7 @@ test.describe('Edge shape switching', () => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Designer' })).toBeVisible({ timeout: 8000 });
     await page.getByRole('button', { name: 'Designer' }).click();
-    for (const shape of ['smoothstep', 'default', 'straight', 'step']) {
+    for (const shape of ['free', 'smoothstep', 'default', 'straight', 'step']) {
       await expect(page.locator(`svg[aria-label="${shape}"]`).first()).toBeVisible();
     }
     await expect(page.locator('div.absolute.top-3.right-3').getByText(/switch shape at bottom-left/i)).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('Edge shape switching', () => {
     const classes = () => page.locator('.react-flow__edge').evaluateAll(els =>
       els.map(e => e.getAttribute('class') || ''));
     const initial = await classes();
-    expect(initial.every(c => c.includes('react-flow__edge-smoothstep'))).toBe(true);
+    expect(initial.every(c => c.includes('react-flow__edge-free'))).toBe(true);
 
     // Global switch → both edges become straight
     await page.locator('svg[aria-label="straight"]').first().click();
