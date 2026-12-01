@@ -11,9 +11,9 @@ import { BaseEdge, EdgeLabelRenderer, getBezierPath, getSmoothStepPath, getStrai
  */
 
 const PALETTE = {
-  solid: '#93b4d6',       // direct / result — soft blue hairline
-  dashed: '#a8c2dd',      // conditional / default
-  alert: '#c3a7bb',       // exception / timeout — muted rose, still calm
+  solid: 'var(--ft-line-solid)', // direct / result — soft blue hairline
+  dashed: 'var(--ft-line-soft)', // conditional / default
+  alert: 'var(--ft-line-alert)', // exception / timeout — muted rose, still calm
 };
 
 function edgeLook(edgeType?: string) {
@@ -55,11 +55,14 @@ export default function FlowTreeEdge({
         style={{ stroke: look.stroke, strokeWidth: 1.25, strokeDasharray: look.dash }} />
       {/* animated flow overlay — a faint moving dash on top of the line */}
       <path d={path} fill="none" pointerEvents="none"
-        className="ft-flow" style={{ stroke: '#ffffff', strokeWidth: 1.6, strokeDasharray: '2 12', opacity: 0.85 }} />
+        className="ft-flow" style={{ stroke: 'var(--ft-flow)', strokeWidth: 1.6, strokeDasharray: '2 12', opacity: 0.85 }} />
       {showLabel && (
         <EdgeLabelRenderer>
-          <div className="absolute px-1.5 py-0.5 rounded text-[9px] text-slate-500 bg-white/90 border border-slate-200 shadow-sm"
-            style={{ transform: `translate(-50%,-50%) translate(${labelX}px,${labelY}px)`, pointerEvents: 'none' }}>
+          <div className="absolute px-1.5 py-0.5 rounded text-[9px] ft-edge-label shadow-sm"
+            style={{
+              transform: `translate(-50%,-50%) translate(${labelX}px,${labelY}px)`, pointerEvents: 'none',
+              background: 'var(--ft-card)', color: 'var(--ft-ink)', border: '1px solid var(--ft-border)',
+            }}>
             {label as string}
           </div>
         </EdgeLabelRenderer>

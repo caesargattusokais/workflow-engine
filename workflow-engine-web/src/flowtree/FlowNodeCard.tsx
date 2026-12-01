@@ -45,8 +45,8 @@ function initials(name: string) {
 function Assignee({ name }: { name: string }) {
   return (
     <span className="inline-flex items-center gap-1" title={name}>
-      <span className="w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-semibold text-slate-600 ring-1 ring-white"
-        style={{ background: avatarColor(name) }}>
+      <span className="w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-semibold ring-1"
+        style={{ background: avatarColor(name), color: '#334155', boxShadow: '0 0 0 1px var(--ft-card)' }}>
         {initials(name)}
       </span>
     </span>
@@ -74,16 +74,16 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
   const active = !!data.active;
 
   const cardShadow = active
-    ? '0 10px 30px rgba(59,130,246,0.22)'
-    : '0 6px 18px rgba(15,23,42,0.07), 0 1px 3px rgba(15,23,42,0.05)';
+    ? 'var(--ft-card-shadow)'
+    : 'var(--ft-card-shadow-idle)';
 
   return (
     <div className="relative">
       <Handle type="target" position={Position.Top}
-        className="!w-1.5 !h-1.5 !border-0 !bg-slate-300" />
+        className="ft-handle !w-1.5 !h-1.5 !border-0" />
       <div
-        className="rounded-xl bg-white border border-slate-200/90 transition-shadow"
-        style={{ boxShadow: cardShadow, minWidth: meta.compact ? 132 : 190, maxWidth: 230 }}
+        className="rounded-xl border transition-shadow"
+        style={{ background: 'var(--ft-card)', borderColor: 'var(--ft-card-border)', boxShadow: cardShadow, minWidth: meta.compact ? 132 : 190, maxWidth: 230 }}
       >
         {/* faint tinted top strip — just enough to hint the node type */}
         <div className="h-[2px] rounded-t-xl" style={{ background: `linear-gradient(90deg, ${meta.tint}bb, ${meta.tint}18)` }} />
@@ -94,7 +94,7 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
               style={{ background: `${meta.tint}1f`, color: meta.tint }}>
               <Icon size={12} strokeWidth={2.2} />
             </span>
-            <span className="text-[11px] font-medium text-slate-700 truncate max-w-[104px]">{name}</span>
+            <span className="text-[11px] font-medium truncate max-w-[104px]" style={{ color: 'var(--ft-ink-strong)' }}>{name}</span>
           </div>
         ) : (
           <div className="px-3 py-2.5">
@@ -104,8 +104,8 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
                 <Icon size={14} strokeWidth={2.2} />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[12px] font-semibold text-slate-800 truncate" title={name}>{name}</div>
-                <div className="text-[9.5px] text-slate-400 mt-0.5 font-mono truncate">
+                <div className="text-[12px] font-semibold truncate" style={{ color: 'var(--ft-ink-strong)' }} title={name}>{name}</div>
+                <div className="text-[9.5px] mt-0.5 font-mono truncate" style={{ color: 'var(--ft-ink-muted)' }}>
                   {t.nodes[meta.labelKey] as string}
                 </div>
               </div>
@@ -114,11 +114,11 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
             {/* assignee row — mirrors the reference's "Assigned to" avatars */}
             {people.length > 0 && (
               <div className="mt-2 flex items-center gap-1.5">
-                <span className="text-[9px] text-slate-400">{t.flowtree.assignedTo}</span>
+                <span className="text-[9px]" style={{ color: 'var(--ft-ink-muted)' }}>{t.flowtree.assignedTo}</span>
                 <span className="flex -space-x-1">
                   {people.slice(0, 4).map((p, i) => <Assignee key={`${p}-${i}`} name={p} />)}
                 </span>
-                {people.length > 4 && <span className="text-[9px] text-slate-400">+{people.length - 4}</span>}
+                {people.length > 4 && <span className="text-[9px]" style={{ color: 'var(--ft-ink-muted)' }}>+{people.length - 4}</span>}
               </div>
             )}
 
@@ -129,7 +129,7 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
                 {t.nodes[meta.labelKey] as string}
               </span>
               {status && (
-                <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                <span className="text-[9px] font-medium px-1.5 py-0.5 rounded" style={{ background: 'var(--ft-pill)', color: 'var(--ft-ink)' }}>
                   {status}
                 </span>
               )}
@@ -139,7 +139,7 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
         )}
       </div>
       <Handle type="source" position={Position.Bottom}
-        className="!w-1.5 !h-1.5 !border-0 !bg-slate-300" />
+        className="ft-handle !w-1.5 !h-1.5 !border-0" />
     </div>
   );
 }

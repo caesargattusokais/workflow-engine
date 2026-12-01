@@ -52,6 +52,33 @@
     --card-hover-shadow: 0 12px 28px rgba(0,0,0,0.4);
     --card-sheen: linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0) 55%);
     --card-line: rgba(255,255,255,0.09);
+
+    /* Flow Tree presentation view — dark palette. The light theme below
+       restores the original pale values verbatim, so only dark changes. */
+    --ft-page-bg: #12151b;
+    --ft-panel: #1a1f2a;
+    --ft-topbar: rgba(26,31,42,0.85);
+    --ft-card: #232a38;
+    --ft-card-border: rgba(255,255,255,0.10);
+    --ft-border: #2c3444;
+    --ft-border-soft: #252c3a;
+    --ft-ink-strong: #e8edf5;
+    --ft-ink: #b9c4d4;
+    --ft-ink-muted: #78869b;
+    --ft-hover: rgba(255,255,255,0.04);
+    --ft-active: rgba(59,130,246,0.16);
+    --ft-active-ink: #93c5fd;
+    --ft-dot-on: #60a5fa;
+    --ft-dot-off: #475569;
+    --ft-dot: #334155;
+    --ft-pill: rgba(255,255,255,0.07);
+    --ft-line-solid: #5b7fa6;
+    --ft-line-soft: #6d8dae;
+    --ft-line-alert: #a98297;
+    --ft-flow: #cfe0f2;
+    --ft-handle: #475569;
+    --ft-card-shadow: 0 10px 30px rgba(59,130,246,0.22);
+    --ft-card-shadow-idle: 0 6px 18px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.25);
   }
 
   html[data-theme='light'] {
@@ -94,6 +121,32 @@
     --card-hover-shadow: 0 12px 28px rgba(15,23,42,0.13);
     --card-sheen: linear-gradient(180deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 55%);
     --card-line: #e2e8f0;
+
+    /* Flow Tree — the original pale palette, restored verbatim in light mode. */
+    --ft-page-bg: #f7f9fc;
+    --ft-panel: #ffffff;
+    --ft-topbar: rgba(255,255,255,0.8);
+    --ft-card: #ffffff;
+    --ft-card-border: rgba(226,232,240,0.9);
+    --ft-border: #e2e8f0;
+    --ft-border-soft: #f1f5f9;
+    --ft-ink-strong: #1e293b;
+    --ft-ink: #475569;
+    --ft-ink-muted: #94a3b8;
+    --ft-hover: #f8fafc;
+    --ft-active: rgba(219,234,254,0.7);
+    --ft-active-ink: #1e293b;
+    --ft-dot-on: #3b82f6;
+    --ft-dot-off: #cbd5e1;
+    --ft-dot: #d3dce8;
+    --ft-pill: #f1f5f9;
+    --ft-line-solid: #93b4d6;
+    --ft-line-soft: #a8c2dd;
+    --ft-line-alert: #c3a7bb;
+    --ft-flow: #ffffff;
+    --ft-handle: #cbd5e1;
+    --ft-card-shadow: 0 10px 30px rgba(59,130,246,0.22);
+    --ft-card-shadow-idle: 0 6px 18px rgba(15,23,42,0.07), 0 1px 3px rgba(15,23,42,0.05);
   }
 
   html, body, #root { height: 100%; }
@@ -220,6 +273,20 @@
 /* Dot-grid dots should stay subtle but visible, in both themes.
    The inline fill from ReactFlow's Background is overridden via CSS var. */
 .react-flow__background pattern circle { fill: var(--canvas-dot) !important; }
+/* Flow Tree uses its own dot colour and themed controls. */
+.ft-canvas .react-flow__background pattern circle { fill: var(--ft-dot) !important; }
+.ft-controls {
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-border) !important;
+}
+.ft-controls .react-flow__controls-button {
+  background: var(--ft-panel) !important;
+  border-color: var(--ft-border) !important;
+  fill: var(--ft-ink) !important;
+}
+.ft-controls .react-flow__controls-button:hover { background: var(--ft-hover) !important; }
+.ft-handle { background: var(--ft-handle) !important; }
+.ft-draft-hover:hover { background: var(--ft-hover); }
 
 /* ─────────────────────────────────────────────────────────────────────
    Auth gates — "Grid Auth Form" inspired split layout

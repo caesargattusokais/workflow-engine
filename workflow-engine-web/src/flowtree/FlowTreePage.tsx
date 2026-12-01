@@ -70,7 +70,7 @@ export default function FlowTreePage() {
         type: 'flowtree',
         label: (e.data?.expr || e.label || '') as string,
         data: { edgeType: e.data?.edgeType, edgeShape: e.data?.edgeShape },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#93b4d6', width: 14, height: 14 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ft-line-solid)', width: 14, height: 14 },
         selectable: false,
       }));
       setNodes(ns);
@@ -89,43 +89,51 @@ export default function FlowTreePage() {
   const activeName = drafts.find(d => d.id === activeId)?.name;
 
   return (
-    <div className="flex h-full w-full" style={{ background: '#f7f9fc' }}>
+    <div className="flex h-full w-full" style={{ background: 'var(--ft-page-bg)' }}>
       {/* Draft picker */}
-      <aside className="w-56 shrink-0 bg-white border-r border-slate-200 flex flex-col">
-        <div className="px-3.5 py-3 border-b border-slate-100">
-          <h2 className="text-[12px] font-semibold text-slate-700">{t.flowtree.title}</h2>
-          <p className="text-[10px] text-slate-400 mt-0.5 leading-relaxed">{t.flowtree.subtitle}</p>
+      <aside className="w-56 shrink-0 flex flex-col" style={{ background: 'var(--ft-panel)', borderRight: '1px solid var(--ft-border)' }}>
+        <div className="px-3.5 py-3" style={{ borderBottom: '1px solid var(--ft-border-soft)' }}>
+          <h2 className="text-[12px] font-semibold" style={{ color: 'var(--ft-ink-strong)' }}>{t.flowtree.title}</h2>
+          <p className="text-[10px] mt-0.5 leading-relaxed" style={{ color: 'var(--ft-ink-muted)' }}>{t.flowtree.subtitle}</p>
         </div>
         <div className="flex-1 overflow-y-auto py-1">
-          {drafts.map(d => (
+          {drafts.map(d => {
+            const on = d.id === activeId;
+            return (
             <button key={d.id} onClick={() => setActiveId(d.id)}
-              className={`w-full text-left px-3.5 py-2 flex items-center gap-2 border-l-2 transition-colors
-                ${d.id === activeId ? 'bg-blue-50/70 border-blue-500' : 'border-transparent hover:bg-slate-50'}`}>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${d.id === activeId ? 'bg-blue-500' : 'bg-slate-300'}`} />
-              <span className={`text-[11.5px] truncate flex-1 ${d.id === activeId ? 'text-slate-800 font-medium' : 'text-slate-600'}`}
+              className={`w-full text-left px-3.5 py-2 flex items-center gap-2 border-l-2 transition-colors ${on ? '' : 'ft-draft-hover'}`}
+              style={on
+                ? { background: 'var(--ft-active)', borderColor: 'var(--ft-dot-on)' }
+                : { borderColor: 'transparent' }}>
+              <span className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ background: on ? 'var(--ft-dot-on)' : 'var(--ft-dot-off)' }} />
+              <span className={`text-[11.5px] truncate flex-1 ${on ? 'font-medium' : ''}`}
+                style={{ color: on ? 'var(--ft-active-ink)' : 'var(--ft-ink)' }}
                 title={d.name}>{d.name}</span>
-              <span className="text-[9px] text-slate-400 shrink-0">{d.nodes.length}</span>
+              <span className="text-[9px] shrink-0" style={{ color: 'var(--ft-ink-muted)' }}>{d.nodes.length}</span>
             </button>
-          ))}
+            );
+          })}
           {!loading && drafts.length === 0 && (
-            <div className="px-4 py-8 text-center text-[11px] text-slate-400 leading-relaxed">
+            <div className="px-4 py-8 text-center text-[11px] leading-relaxed" style={{ color: 'var(--ft-ink-muted)' }}>
               <EmptyStateArt art="flow" title={t.flowtree.noDraft} hint={t.flowtree.noDraftHint} />
             </div>
           )}
-          {loading && <div className="px-4 py-6 text-center text-[11px] text-slate-400">{t.dashboard.loading}</div>}
+          {loading && <div className="px-4 py-6 text-center text-[11px]" style={{ color: 'var(--ft-ink-muted)' }}>{t.dashboard.loading}</div>}
         </div>
-        <div className="px-3.5 py-2.5 border-t border-slate-100 text-[9.5px] text-slate-400">
+        <div className="px-3.5 py-2.5 text-[9.5px]" style={{ borderTop: '1px solid var(--ft-border-soft)', color: 'var(--ft-ink-muted)' }}>
           {t.flowtree.readOnlyHint}
         </div>
       </aside>
 
       {/* Canvas */}
       <section className="flex-1 min-w-0 flex flex-col">
-        <div className="h-12 shrink-0 bg-white/80 border-b border-slate-200/80 flex items-center gap-3 px-5">
-          <span className="text-[13px] font-semibold text-slate-700 truncate max-w-[320px]" title={activeName}>
+        <div className="h-12 shrink-0 flex items-center gap-3 px-5"
+          style={{ background: 'var(--ft-topbar)', borderBottom: '1px solid var(--ft-border)' }}>
+          <span className="text-[13px] font-semibold truncate max-w-[320px]" style={{ color: 'var(--ft-ink-strong)' }} title={activeName}>
             {activeName || t.flowtree.title}
           </span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px]" style={{ color: 'var(--ft-ink-muted)' }}>
             {nodes.length} {lang === 'zh' ? '节点' : 'nodes'} · {edges.length} {lang === 'zh' ? '连线' : 'edges'}
           </span>
         </div>
@@ -138,15 +146,16 @@ export default function FlowTreePage() {
         ) : (
           <div className="flex-1 relative">
             <ReactFlow
+              className="ft-canvas"
               nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
               onInit={(rf: any) => { rfRef.current = rf; }}
               nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
               panOnDrag zoomOnScroll zoomOnDoubleClick={false} fitView fitViewOptions={{ padding: 0.25 }}
               proOptions={{ hideAttribution: true }}
             >
-              <Background variant={BackgroundVariant.Dots} color="#d3dce8" gap={20} size={1.2} />
+              <Background variant={BackgroundVariant.Dots} color="var(--ft-dot)" gap={20} size={1.2} />
               <Controls showInteractive={false} position="bottom-right"
-                className="!shadow-sm !border !border-slate-200 !rounded-lg !bg-white" />
+                className="ft-controls !shadow-sm !rounded-lg" />
             </ReactFlow>
           </div>
         )}
