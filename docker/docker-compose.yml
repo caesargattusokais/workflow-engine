@@ -86,6 +86,16 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/workflow_engine?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
       - DB_USERNAME=root
       - DB_PASSWORD=root123
+      # ── Local mock GitHub OAuth (docker/mock-oauth.js on host:9997) ──
+      # authorize-url is browser-facing → localhost; token/userinfo/email are
+      # server-side calls from inside the container → host.docker.internal.
+      # Remove these 6 lines to fall back to real GitHub (or set real creds).
+      - AUTH_OAUTH_GITHUB_CLIENT_ID=local-mock
+      - AUTH_OAUTH_GITHUB_CLIENT_SECRET=local-mock
+      - AUTH_OAUTH_GITHUB_AUTHORIZE_URL=http://localhost:9997/login/oauth/authorize
+      - AUTH_OAUTH_GITHUB_TOKEN_URL=http://host.docker.internal:9997/login/oauth/access_token
+      - AUTH_OAUTH_GITHUB_USER_INFO_URL=http://host.docker.internal:9997/user
+      - AUTH_OAUTH_GITHUB_EMAIL_URL=http://host.docker.internal:9997/user/emails
     ports:
       - "8080:8080"
     depends_on:
