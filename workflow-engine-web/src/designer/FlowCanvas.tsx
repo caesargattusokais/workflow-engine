@@ -348,8 +348,8 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         </div>
         <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70 max-w-[190px] leading-relaxed">
           {lang === 'zh'
-            ? '拖控制点到任意方向改走线 · 双击恢复默认 · 切线型会重置调整'
-            : 'Drag the grip any direction to reshape · double-click to reset · switching shape resets'}
+            ? '拖控制点调整走线（保留线型特性）· 双击恢复默认 · 切线型会重置调整'
+            : 'Drag the grip to reshape (keeps shape style) · double-click to reset · switching shape resets'}
         </div>
       </div>
 

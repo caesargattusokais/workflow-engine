@@ -1,8 +1,35 @@
 import { test, expect } from './fixtures';
 
 /**
- * Rounded/elbow edges put a corner at the dragged point — any direction.
- * Straight edges have no geometry and therefore no grip at all.
+ * Assert every straight (L) segment of an orthogonal path is axis-aligned.
+ * This locks in the shape's defining trait: dragging moves the corner freely
+ * but never turns a step/rounded edge into slanted lines.
+ */
+function expectOrthogonal(d: string) {
+  const tokens = d.match(/[MLQ]|-?\d+(?:\.\d+)?/g) || [];
+  let i = 0;
+  let last: [number, number] | null = null;
+  while (i < tokens.length) {
+    const cmd = tokens[i++];
+    if (cmd === 'M' || cmd === 'L') {
+      const x = parseFloat(tokens[i++]);
+      const y = parseFloat(tokens[i++]);
+      if (cmd === 'L' && last) {
+        expect(Math.abs(x - last[0]) < 0.5 || Math.abs(y - last[1]) < 0.5,
+          `slanted segment in ${d}`).toBe(true);
+      }
+      last = [x, y];
+    } else if (cmd === 'Q') {
+      i += 2; // skip control point
+      last = [parseFloat(tokens[i++]), parseFloat(tokens[i++])];
+    }
+  }
+}
+
+/**
+ * Rounded/elbow edges keep an orthogonal Z-step whose inner corner follows
+ * the dragged point in ANY direction. Straight edges have no geometry and
+ * therefore no grip at all.
  */
 test.describe('Free-direction edge dragging', () => {
   test('elbow corner follows a diagonal drag; straight edges expose no grip', async ({ page, api }) => {
@@ -43,7 +70,9 @@ test.describe('Free-direction edge dragging', () => {
 
     const dAfter = await path.getAttribute('d');
     expect(dAfter).not.toBe(dBefore);
-    expect(dAfter).toContain('L'); // polyline through the dragged corner
+    expect(dAfter).toContain('L'); // orthogonal polyline through the dragged corner
+    expectOrthogonal(dAfter!);   // every segment still horizontal or vertical
+    expect(dAfter).toContain('Q'); // smoothstep keeps its rounded corners
     await page.waitForTimeout(11500);
     let saved: any = await api.getDraft(draft.id);
     let e: any = saved.edges.find((x: any) => x.id === 'e1');

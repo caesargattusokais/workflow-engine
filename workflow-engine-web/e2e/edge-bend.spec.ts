@@ -1,8 +1,9 @@
 import { test, expect } from './fixtures';
 
 /**
- * Curve edges: the grip can be dragged in ANY direction and the line bows
- * through it — no axis restriction. Switching shape afterwards must take
+ * Curve edges: the grip can be dragged in ANY direction; the line stays a
+ * smooth S-shaped cubic Bézier and simply bulges toward the point (it must
+ * NOT collapse into a single-arc bow). Switching shape afterwards takes
  * effect, discarding the old geometry.
  */
 test.describe('Curve edge dragging', () => {
@@ -49,7 +50,10 @@ test.describe('Curve edge dragging', () => {
 
     const dDragged = await path.getAttribute('d');
     expect(dDragged).not.toBe(dBefore);
-    expect(dDragged).toContain('Q'); // bowing quadratic through the grip
+    // Must remain a cubic S-curve (two control points), not a single-arc bow.
+    expect(dDragged).toContain('C');
+    expect((dDragged!.match(/C/g) || []).length).toBe(1);
+    expect(dDragged).not.toContain(' Q');
 
     await page.waitForTimeout(11500); // autosave debounce is 10s
     let saved: any = await api.getDraft(draft.id);

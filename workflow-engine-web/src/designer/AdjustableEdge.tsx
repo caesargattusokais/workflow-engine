@@ -6,11 +6,15 @@ import {
 import { getEdgeShape, type EdgeShape, type Waypoint } from './edgeStyles';
 
 /**
- * One freely draggable control point per edge — no direction constraints:
+ * One freely draggable control point per edge — any direction, no axis limits.
+ * Dragging RESHAPES the line while KEEPING each shape's own geometry:
  *
- *  - curve:         the line becomes a smooth bow passing through the point
- *  - rounded/elbow: the line becomes a corner at the point (rounded or sharp)
- *  - straight:      nothing to adjust — no grip and no drag
+ *  - default (curve):    stays a smooth S-shaped cubic Bézier; the point only
+ *                        shifts which way the bend bulges (never becomes a bow).
+ *  - smoothstep / step:  stay ORTHOGONAL polylines (horizontal + vertical
+ *                        segments only); the point sets the step corner.
+ *                        Rounded softens the corners, step keeps them sharp.
+ *  - straight:           no grip — nothing to adjust.
  *
  * The point is stored in flow coordinates in `data.bend.point`, so it
  * round-trips through drafts. Before the first drag a single virtual grip is
@@ -54,27 +58,70 @@ function curvedPath(
   return [d, (sx + tx) / 2, (sy + ty) / 2];
 }
 
-/** Quadratic Bézier whose midpoint is exactly the dragged control point. */
-function bowedPath(sx: number, sy: number, tx: number, ty: number, p: Waypoint): [string, number, number] {
-  const cx = 2 * p.x - (sx + tx) / 2;
-  const cy = 2 * p.y - (sy + ty) / 2;
-  return [`M${sx},${sy} Q${cx},${cy} ${tx},${ty}`, p.x, p.y];
+/**
+ * Curve keeps its S-shaped cubic Bézier. The dragged point shifts both
+ * control points by the same amount, so the curve still passes through the
+ * point (t=0.5) but remains a smooth C-curve — never a single-arc bow. The
+ * axial `off` term is preserved, which is what gives a `default` edge its
+ * characteristic S inflection.
+ */
+function curvedThroughPoint(
+  sx: number, sy: number, tx: number, ty: number,
+  p: Waypoint, curvature: number, vertical: boolean,
+): [string, number, number] {
+  const span = vertical ? Math.abs(ty - sy) : Math.abs(tx - sx);
+  const off = span * curvature * 2;
+  const dx = p.x - (sx + tx) / 2;
+  const dy = p.y - (sy + ty) / 2;
+  // 4/3 makes the Bézier midpoint land exactly on p (see getPointAtLength(0.5)).
+  const k = 4 / 3;
+  const [c1x, c1y, c2x, c2y] = vertical
+    ? [sx + dx * k, sy + off + dy * k, tx + dx * k, ty - off + dy * k]
+    : [sx + off + dx * k, sy + dy * k, tx - off + dx * k, ty + dy * k];
+  return [`M${sx},${sy} C${c1x},${c1y} ${c2x},${c2y} ${tx},${ty}`, p.x, p.y];
 }
 
-/** Polyline source → point → target, optionally with a small rounding at the corner. */
-function cornerPath(
-  sx: number, sy: number, tx: number, ty: number, p: Waypoint, rounded: boolean,
+/** Orthogonal polyline through a set of points; optional rounded corners. */
+function polylinePath(pts: Array<[number, number]>, radius: number): string {
+  const clean = pts.filter((pt, i) => i === 0
+    || Math.abs(pt[0] - pts[i - 1][0]) > 0.01 || Math.abs(pt[1] - pts[i - 1][1]) > 0.01);
+  if (clean.length < 2) return '';
+  if (radius <= 0 || clean.length < 3) {
+    return `M${clean[0][0]},${clean[0][1]}`
+      + clean.slice(1).map(q => ` L${q[0]},${q[1]}`).join('');
+  }
+  let d = `M${clean[0][0]},${clean[0][1]}`;
+  for (let i = 1; i < clean.length - 1; i++) {
+    const prev = clean[i - 1], cur = clean[i], next = clean[i + 1];
+    const d1 = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) || 1;
+    const d2 = Math.hypot(next[0] - cur[0], next[1] - cur[1]) || 1;
+    const r = Math.min(radius, d1 / 2, d2 / 2);
+    const ax = cur[0] - (cur[0] - prev[0]) / d1 * r;
+    const ay = cur[1] - (cur[1] - prev[1]) / d1 * r;
+    const bx = cur[0] + (next[0] - cur[0]) / d2 * r;
+    const by = cur[1] + (next[1] - cur[1]) / d2 * r;
+    d += ` L${ax},${ay} Q${cur[0]},${cur[1]} ${bx},${by}`;
+  }
+  const last = clean[clean.length - 1];
+  return d + ` L${last[0]},${last[1]}`;
+}
+
+/**
+ * Elbow / rounded edges keep their ORTHOGONAL geometry: every segment is
+ * horizontal or vertical, and the flow exits/enters along the node handles.
+ * The dragged point becomes the inner corner of a Z-shaped step. Only its
+ * position is free — the segment directions are not, which is exactly what
+ * distinguishes these shapes from the free-form curve.
+ */
+function orthogonalThroughPoint(
+  sx: number, sy: number, tx: number, ty: number,
+  p: Waypoint, vertical: boolean, rounded: boolean,
 ): [string, number, number] {
-  if (!rounded) return [`M${sx},${sy} L${p.x},${p.y} L${tx},${ty}`, p.x, p.y];
-  const d1 = Math.hypot(p.x - sx, p.y - sy) || 1;
-  const d2 = Math.hypot(tx - p.x, ty - p.y) || 1;
-  const r = Math.min(14, d1 / 3, d2 / 3);
-  const ax = p.x - (p.x - sx) / d1 * r, ay = p.y - (p.y - sy) / d1 * r;
-  const bx = p.x + (tx - p.x) / d2 * r, by = p.y + (ty - p.y) / d2 * r;
-  return [
-    `M${sx},${sy} L${ax},${ay} Q${p.x},${p.y} ${bx},${by} L${tx},${ty}`,
-    p.x, p.y,
-  ];
+  const gap = 20; // short stub so the line enters the target handle cleanly
+  const pts: Array<[number, number]> = vertical
+    ? [[sx, sy], [sx, p.y], [p.x, p.y], [p.x, ty - gap], [tx, ty - gap], [tx, ty]]
+    : [[sx, sy], [p.x, sy], [p.x, p.y], [tx - gap, p.y], [tx - gap, ty], [tx, ty]];
+  return [polylinePath(pts, rounded ? 12 : 0), p.x, p.y];
 }
 
 export default function AdjustableEdge({
@@ -87,19 +134,21 @@ export default function AdjustableEdge({
   const bend: BendConfig = data?.bend || {};
   const point = bend.point;
 
+  const vertical = sourcePosition === Position.Top || sourcePosition === Position.Bottom;
   let path: string, labelX: number, labelY: number;
   if (shape === 'straight') {
     [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
   } else if (shape === 'default') {
+    const curvature = clamp(bend.curvature ?? 0.25, 0.05, 1);
     if (point) {
-      [path, labelX, labelY] = bowedPath(sourceX, sourceY, targetX, targetY, point);
+      [path, labelX, labelY] = curvedThroughPoint(
+        sourceX, sourceY, targetX, targetY, point, curvature, vertical);
     } else {
-      const curvature = clamp(bend.curvature ?? 0.25, 0.05, 1);
-      const vertical = sourcePosition === Position.Top || sourcePosition === Position.Bottom;
       [path, labelX, labelY] = curvedPath(sourceX, sourceY, targetX, targetY, curvature, vertical);
     }
   } else if (point) {
-    [path, labelX, labelY] = cornerPath(sourceX, sourceY, targetX, targetY, point, shape === 'smoothstep');
+    [path, labelX, labelY] = orthogonalThroughPoint(
+      sourceX, sourceY, targetX, targetY, point, vertical, shape === 'smoothstep');
   } else {
     const offset = clamp(bend.offset ?? 20, 8, 120);
     const stepPosition = clamp(bend.stepPosition ?? 0.5, 0.1, 0.9);
@@ -170,7 +219,7 @@ export default function AdjustableEdge({
       {selected && adjustable && grip && (
         <EdgeLabelRenderer>
           <div className="nodrag nopan absolute" style={{ ...at(grip.x, grip.y), zIndex: 1002 }}
-            title="拖到任意方向改变走线 · 双击恢复默认">
+            title="拖到任意方向调整走线（保持线型特性）· 双击恢复默认">
             <div
               data-edge-grip={id}
               onPointerDown={grab}
