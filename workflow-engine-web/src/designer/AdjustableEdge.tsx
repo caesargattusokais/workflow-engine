@@ -95,20 +95,27 @@ function curvedThroughPoint(
 
 /**
  * Build the vertices of an orthogonal route through the given corners.
- * Corners are sorted along the dominant axis so the line never doubles back.
- * A short stub at the target makes the line enter the node handle cleanly.
+ *
+ * Corners are visited in their STORED (insertion) order — never sorted by
+ * coordinate. Sorting was the bug behind "dragging a corner backwards makes
+ * the line乱跳": when one corner crossed another, their sort order flipped
+ * and the entire route reshuffled at once. In insertion order, moving one
+ * corner only reshapes its two adjacent segments, which is the predictable
+ * ProcessOn-style behaviour users expect.
+ *
+ * Each corner is a step: advance along the primary axis to the corner, then
+ * along the secondary axis. The final stub lets the line enter the target
+ * handle cleanly. Consecutive duplicate points are dropped.
  */
 function orthogonalVertices(
   sx: number, sy: number, tx: number, ty: number,
   corners: Waypoint[], vertical: boolean, gap = 20,
 ): Array<[number, number]> {
   const dir = vertical ? (ty >= sy ? 1 : -1) : (tx >= sx ? 1 : -1);
-  const axis = (p: Waypoint) => vertical ? p.y : p.x;
-  const sorted = [...corners].sort((a, b) => dir * (axis(a) - axis(b)));
   const pts: Array<[number, number]> = [[sx, sy]];
   if (vertical) {
     let cx = sx;
-    for (const p of sorted) {
+    for (const p of corners) {
       pts.push([cx, p.y]);
       pts.push([p.x, p.y]);
       cx = p.x;
@@ -119,7 +126,7 @@ function orthogonalVertices(
     pts.push([tx, ty]);
   } else {
     let cy = sy;
-    for (const p of sorted) {
+    for (const p of corners) {
       pts.push([p.x, cy]);
       pts.push([p.x, p.y]);
       cy = p.y;
@@ -222,7 +229,7 @@ export default function AdjustableEdge({
   }, []);
   const hideInserts = useCallback(() => {
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setHovered(false), 180);
+    hideTimer.current = setTimeout(() => setHovered(false), 600);
   }, []);
 
   // Candidate insertion points: midpoints of the long segments only, so tiny
@@ -236,11 +243,12 @@ export default function AdjustableEdge({
     }
   }
 
-  const emitGrab = (mode: 'move' | 'insert' | 'set', index?: number, e?: React.PointerEvent) => {
+  const emitGrab = (mode: 'move' | 'insert' | 'set', index?: number, e?: React.PointerEvent,
+    immediate = false) => {
     if (!e || e.button !== 0 || !adjustable) return;
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('wf-edge-grab', {
-      detail: { id, shape, clientX: e.clientX, clientY: e.clientY, mode, index },
+      detail: { id, shape, clientX: e.clientX, clientY: e.clientY, mode, index, immediate },
     }));
   };
 
@@ -298,7 +306,8 @@ export default function AdjustableEdge({
                 : '拖动调整此拐点 · 双击删除该拐点'}>
               <div
                 data-edge-grip={`${id}:${i}`}
-                onPointerDown={(e) => emitGrab('move', i, e)}
+                onPointerDown={(e) => emitGrab(
+                  hasVirtual ? (elbow ? 'insert' : 'set') : 'move', i, e)}
                 onDoubleClick={(e) => deleteOne(e, i)}
                 className="w-2.5 h-2.5 rounded-full cursor-grab active:cursor-grabbing
                            bg-indigo-400/80 border-2 border-white/90 shadow-[0_0_6px_rgba(129,140,248,0.7)]
@@ -314,7 +323,7 @@ export default function AdjustableEdge({
               title="拖出一个新拐点">
               <div
                 data-edge-insert={`${id}:${m.index}`}
-                onPointerDown={(e) => emitGrab('insert', m.index, e)}
+                onPointerDown={(e) => emitGrab('insert', m.index, e, true)}
                 className="w-3.5 h-3.5 rounded-full flex items-center justify-center
                            cursor-crosshair bg-gray-900/70 border border-indigo-400/70
                            text-indigo-300 text-[11px] leading-none opacity-60 hover:opacity-100"

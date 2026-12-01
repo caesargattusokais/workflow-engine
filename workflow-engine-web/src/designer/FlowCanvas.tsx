@@ -60,10 +60,13 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
   // All coordinates are flow coordinates, so there is no axis restriction.
   useEffect(() => {
     type GrabMode = 'move' | 'set' | 'insert';
-    type GrabDetail = { id: string; shape?: string; mode: GrabMode; index?: number; clientX: number; clientY: number };
+    type GrabDetail = { id: string; shape?: string; mode: GrabMode; index?: number; clientX: number; clientY: number; immediate?: boolean };
     type DragState = {
       id: string; mode: GrabMode; index: number;
-      startX: number; startY: number; moved: boolean; inserted: boolean;
+      startX: number; startY: number; moved: boolean;
+      // For set/insert the point is only committed once the cursor actually
+      // moves (>3px). A plain click selects the edge without adding a corner.
+      pending: boolean; initialPoints: Array<{ x: number; y: number }>;
     };
     const dragRef: { current: DragState | null } = { current: null };
 
@@ -91,20 +94,36 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
       if (d.mode === 'move') {
         const index = d.index ?? 0;
         if (index >= pts.length) return;
-        dragRef.current = { id: d.id, mode: 'move', index, startX: d.clientX, startY: d.clientY, moved: false, inserted: false };
+        dragRef.current = {
+          id: d.id, mode: 'move', index, startX: d.clientX, startY: d.clientY,
+          moved: false, pending: false, initialPoints: pts,
+        };
         return;
       }
 
-      // 'set' (curve) or 'insert' (elbow). Elbows are capped; curves keep one.
+      // 'set' (curve) or 'insert' (elbow). Defer the actual write to onMove —
+      // a click that never moves must not create a corner. Cap elbows here.
       if (d.mode === 'insert' && pts.length >= MAX_CORNERS) return;
       const index = d.mode === 'set' ? 0 : d.index ?? pts.length;
-      const next = [...pts];
-      if (d.mode === 'set' && next.length) next[0] = p;
-      else next.splice(Math.min(index, next.length), 0, p);
-      setEdges(edgesRef.current.map(e => e.id === d.id ? writePoints(e, next) : e));
+      const at = Math.min(index, pts.length);
+
+      // The explicit "+" marker is a deliberate click: commit immediately.
+      // Line-body / virtual-grip gestures stay lazy to avoid click-to-add.
+      if (d.immediate) {
+        const next = [...pts];
+        next.splice(at, 0, p);
+        setEdges(edgesRef.current.map(e => e.id === d.id ? writePoints(e, next) : e));
+        dragRef.current = {
+          id: d.id, mode: d.mode, index: at, startX: d.clientX, startY: d.clientY,
+          moved: false, pending: false, initialPoints: next,
+        };
+        return;
+      }
+
       dragRef.current = {
-        id: d.id, mode: d.mode, index: Math.min(index, next.length - 1),
-        startX: d.clientX, startY: d.clientY, moved: false, inserted: true,
+        id: d.id, mode: d.mode, index: at,
+        startX: d.clientX, startY: d.clientY,
+        moved: false, pending: true, initialPoints: pts,
       };
     };
 
@@ -116,6 +135,18 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
       drag.moved = true;
       evt.preventDefault();
       const p = toFlow(evt.clientX, evt.clientY);
+
+      // First real movement: commit the pending corner/insert.
+      if (drag.pending) {
+        const next = [...drag.initialPoints];
+        if (drag.mode === 'set' && next.length) next[0] = p;
+        else next.splice(Math.min(drag.index, next.length), 0, p);
+        drag.index = Math.min(drag.index, next.length - 1);
+        drag.pending = false;
+        setEdges(edgesRef.current.map(e => e.id === drag.id ? writePoints(e, next) : e));
+        return;
+      }
+
       setEdges(edgesRef.current.map(e => {
         if (e.id !== drag.id) return e;
         const pts = readPoints(e);

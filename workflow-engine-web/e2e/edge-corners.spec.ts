@@ -82,15 +82,20 @@ test.describe('Smart-reveal edge corners', () => {
     await hoverEdge(page);
     await expect(page.locator('[data-edge-insert]').first()).toBeVisible({ timeout: 5000 });
 
-    // Drag the first "+" out to a new corner (diagonal — no axis restriction).
+    // Drag the first "+" out. The virtual grip is replaced by ONE real
+    // corner, so the grip count stays at 1 — but the path must change.
+    const dBeforeInsert = await path.getAttribute('d');
     await dragPlus(page);
-    await expect(page.locator('[data-edge-grip]')).toHaveCount(2);
+    await expect(page.locator('[data-edge-grip]')).toHaveCount(1);
+    expect(await path.getAttribute('d')).not.toBe(dBeforeInsert);
     expectOrthogonal((await path.getAttribute('d'))!);
 
-    // Keep inserting until the cap. Each drag adds exactly one corner.
-    await dragPlus(page); // → 3
+    // Each further drag adds one corner: 2, 3, then 4 (the cap).
+    await dragPlus(page);
+    await expect(page.locator('[data-edge-grip]')).toHaveCount(2);
+    await dragPlus(page);
     await expect(page.locator('[data-edge-grip]')).toHaveCount(3);
-    await dragPlus(page); // → 4 (cap)
+    await dragPlus(page);
     await expect(page.locator('[data-edge-grip]')).toHaveCount(4);
     expectOrthogonal((await path.getAttribute('d'))!);
 
