@@ -142,7 +142,7 @@ export default function App() {
         {!!currentUser.groups?.length && (
           <select value={groupId} onChange={e => { setCurrentGroup(e.target.value); setGroupId(e.target.value); }}
             title={lang === 'zh' ? '切换空间：列表只显示该群共享的数据；新数据也归属此群' : 'Switch space: lists show only this group\'s shared data; new data joins it'}
-            className="mr-2 px-2 py-1 rounded-md bg-gray-800 border border-gray-700 text-[11px] text-slate-200 outline-none focus:border-blue-500">
+            className="mr-2 px-2 py-1 rounded-md bg-gray-800 border border-gray-700 text-[11px] text-gray-200 outline-none focus:border-blue-500">
             <option value="">{lang === 'zh' ? '私有空间' : 'Private'}</option>
             {(currentUser.groups || []).map(g => <option key={g} value={g}>{g}</option>)}
           </select>
@@ -152,7 +152,7 @@ export default function App() {
           <span className="w-5 h-5 rounded-md bg-gradient-to-br from-accent to-blue-500 flex items-center justify-center text-[10px] font-semibold text-white">
             {currentUser.displayName.slice(0, 1).toUpperCase()}
           </span>
-          <span className="text-[11px] text-slate-200 font-medium max-w-[100px] overflow-hidden text-ellipsis whitespace-nowrap" title={currentUser.username}>
+          <span className="text-[11px] text-gray-200 font-medium max-w-[100px] overflow-hidden text-ellipsis whitespace-nowrap" title={currentUser.username}>
             {currentUser.displayName}
           </span>
           <button onClick={handleLogout} className="btn-icon !w-5 !h-5" title={lang === 'zh' ? '退出登录' : 'Sign out'}>

@@ -599,3 +599,158 @@ html[data-theme='light'] [class*="hover:bg-white/["] {
 html[data-theme='light'] [class*="hover:bg-white/["]:hover {
   background-color: #e8eef6 !important;
 }
+
+/* ── Light theme: Auth gates (login / register) ───────────────────────────
+   The auth shell was authored against a fixed dark palette. Under the light
+   theme it is re-skinned to the Flow Tree language: white card, slate ink,
+   blue accent, hairline borders — no white-on-white text anywhere. */
+html[data-theme='light'] .auth-page { background: #f7f9fc; }
+html[data-theme='light'] .auth-showcase {
+  background:
+    radial-gradient(ellipse 80% 60% at 25% 10%, rgba(37,99,235,.12), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 85% 90%, rgba(16,185,129,.09), transparent 70%),
+    linear-gradient(155deg, #eef2fb 0%, #f4f7fc 48%, #e9eef7 100%);
+}
+html[data-theme='light'] .auth-showcase::after {
+  background: linear-gradient(90deg, transparent 72%, #f7f9fc 100%);
+}
+html[data-theme='light'] .auth-grid {
+  background-image:
+    linear-gradient(to right, rgba(100,116,139,.10) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100,116,139,.10) 1px, transparent 1px);
+}
+html[data-theme='light'] .auth-grid-fine {
+  background-image:
+    linear-gradient(to right, rgba(100,116,139,.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100,116,139,.05) 1px, transparent 1px);
+}
+html[data-theme='light'] .auth-orb-a { background: radial-gradient(circle, rgba(37,99,235,.16), transparent 68%); }
+html[data-theme='light'] .auth-orb-b { background: radial-gradient(circle, rgba(16,185,129,.12), transparent 68%); }
+html[data-theme='light'] .auth-brand-mark {
+  background: linear-gradient(140deg, #60a5fa, #2563eb 70%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px rgba(37,99,235,.30);
+}
+html[data-theme='light'] .auth-brand-name { color: #1e293b; }
+html[data-theme='light'] .auth-eyebrow { color: #2563eb; }
+html[data-theme='light'] .auth-eyebrow-dot {
+  background: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37,99,235,.14);
+}
+html[data-theme='light'] .auth-headline { color: #0f172a; }
+html[data-theme='light'] .auth-headline-accent {
+  background: linear-gradient(100deg, #2563eb 0%, #0d9488 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+html[data-theme='light'] .auth-lede { color: #475569; }
+html[data-theme='light'] .auth-feature {
+  background: linear-gradient(120deg, rgba(255,255,255,.92), rgba(255,255,255,.62));
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15,23,42,.06);
+}
+html[data-theme='light'] .auth-feature:hover {
+  border-color: rgba(37,99,235,.4);
+  background: linear-gradient(120deg, rgba(239,246,255,.96), rgba(255,255,255,.72));
+}
+html[data-theme='light'] .auth-feature-icon {
+  color: #2563eb;
+  background: rgba(37,99,235,.10);
+  border-color: rgba(37,99,235,.20);
+}
+html[data-theme='light'] .auth-feature-title { color: #1e293b; }
+html[data-theme='light'] .auth-feature-desc { color: #64748b; }
+html[data-theme='light'] .auth-showcase-foot { color: #64748b; }
+html[data-theme='light'] .auth-showcase-foot svg { color: #0d9488; }
+
+html[data-theme='light'] .auth-panel {
+  background:
+    radial-gradient(ellipse 70% 50% at 80% 0%, rgba(37,99,235,.06), transparent 70%),
+    #f7f9fc;
+}
+html[data-theme='light'] .auth-card {
+  background: linear-gradient(165deg, rgba(255,255,255,.96), rgba(255,255,255,.88) 42%), #ffffff;
+  border-color: #e2e8f0;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.9),
+    0 18px 50px rgba(15,23,42,.10),
+    0 0 0 1px rgba(15,23,42,.03);
+}
+html[data-theme='light'] .auth-title { color: #0f172a; }
+html[data-theme='light'] .auth-subtitle { color: #64748b; }
+
+html[data-theme='light'] .auth-label { color: #334155; }
+html[data-theme='light'] .auth-hint { color: #94a3b8; }
+html[data-theme='light'] .auth-field {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  box-shadow: inset 0 1px 2px rgba(15,23,42,.04);
+}
+html[data-theme='light'] .auth-field:hover { border-color: #cbd5e1; }
+html[data-theme='light'] .auth-field:focus-within {
+  background: #ffffff;
+  border-color: rgba(37,99,235,.7);
+  box-shadow: 0 0 0 3px rgba(37,99,235,.12), inset 0 1px 2px rgba(15,23,42,.04);
+}
+html[data-theme='light'] .auth-field-icon { color: #94a3b8; }
+html[data-theme='light'] .auth-field:focus-within .auth-field-icon { color: #2563eb; }
+html[data-theme='light'] .auth-input { color: #1e293b; }
+html[data-theme='light'] .auth-input::placeholder { color: #94a3b8; }
+html[data-theme='light'] .auth-toggle { color: #94a3b8; }
+html[data-theme='light'] .auth-toggle:hover { color: #334155; background: #eef2f8; }
+
+html[data-theme='light'] .auth-error {
+  color: #b91c1c;
+  background: rgba(239,68,68,.08);
+  border-color: rgba(239,68,68,.25);
+}
+html[data-theme='light'] .auth-submit {
+  color: #fff;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 6px 18px rgba(37,99,235,.28);
+}
+html[data-theme='light'] .auth-submit:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 24px rgba(37,99,235,.36);
+}
+html[data-theme='light'] .auth-footer { border-color: #e2e8f0; }
+html[data-theme='light'] .auth-switch { color: #64748b; }
+html[data-theme='light'] .auth-link { color: #2563eb; }
+html[data-theme='light'] .auth-link:hover { color: #1d4ed8; }
+html[data-theme='light'] .auth-demo-head { color: #64748b; }
+html[data-theme='light'] .auth-demo-chip {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+html[data-theme='light'] .auth-demo-chip:hover {
+  border-color: rgba(37,99,235,.5);
+  background: rgba(37,99,235,.08);
+  color: #1d4ed8;
+}
+html[data-theme='light'] .auth-back { color: #64748b; }
+html[data-theme='light'] .auth-back:hover { color: #1e293b; }
+
+/* Theme toggle on the auth gate (the app header is not rendered here). */
+.auth-theme-toggle {
+  position: absolute;
+  top: 18px; right: 18px;
+  z-index: 3;
+  width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+  color: #8791a5;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.09);
+  cursor: pointer;
+  transition: color .18s, background .18s, border-color .18s;
+}
+.auth-theme-toggle:hover { color: #c9d1e0; background: rgba(255,255,255,.10); }
+html[data-theme='light'] .auth-theme-toggle {
+  color: #64748b;
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+html[data-theme='light'] .auth-theme-toggle:hover {
+  color: #2563eb;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}

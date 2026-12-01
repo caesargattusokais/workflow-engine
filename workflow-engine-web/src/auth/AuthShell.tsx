@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Sparkles, Workflow, Activity, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Sparkles, Workflow, Activity, ShieldCheck, Sun, Moon, type LucideIcon } from 'lucide-react';
+import { useTheme } from '../theme';
 
 /** Shared layout for the login / registration gates.
  *  Inspired by the "Grid Auth Form" pattern: a branded grid showcase beside a
@@ -13,6 +14,7 @@ export default function AuthShell({ lang, mode, title, subtitle, children, foote
   footer?: ReactNode;
 }) {
   const zh = lang === 'zh';
+  const { theme, toggle } = useTheme();
   const features: { icon: LucideIcon; title: string; desc: string }[] = [
     {
       icon: Workflow,
@@ -82,6 +84,13 @@ export default function AuthShell({ lang, mode, title, subtitle, children, foote
       {/* ── Right panel: the form itself ──────────────────────────────── */}
       <section className="auth-panel">
         <div className="auth-grid auth-grid-panel" />
+        <button type="button" onClick={toggle}
+          title={theme === 'dark' ? (zh ? '切换到亮色' : 'Switch to light') : (zh ? '切换到暗色' : 'Switch to dark')}
+          aria-label={theme === 'dark' ? (zh ? '切换到亮色' : 'Switch to light') : (zh ? '切换到暗色' : 'Switch to dark')}
+          data-theme-toggle
+          className="auth-theme-toggle">
+          {theme === 'dark' ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
+        </button>
         <div className="auth-card">
           <div className="auth-card-line" />
           <div className="auth-card-body">
