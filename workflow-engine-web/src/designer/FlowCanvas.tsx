@@ -52,83 +52,83 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     return () => window.removeEventListener('click', close);
   }, []);
 
-  // ── Elastic edge dragging ─────────────────────────────────────
-  // One control point per edge. Grabbing the line body moves that point under
-  // the cursor (materialising the virtual midpoint on first use) instead of
-  // inserting another dot. Global pointermove keeps the stretch going even
-  // when the cursor leaves the line.
+  // ── Shape-specific edge dragging ─────────────────────────────
+  // Dragging means a different thing for each line type:
+  //   curve        → Bézier curvature (depth of the S-bend)
+  //   rounded/elbow → elbow position (stepPosition) + distance (offset)
+  //   straight     → no grip and no drag at all
+  // The grip is sampled from the rendered path, but the drag itself starts
+  // from the shape's current parameters, so a click never changes geometry.
   useEffect(() => {
-    const toFlow = (x: number, y: number): Waypoint =>
-      rfInstance.current?.screenToFlowPosition?.({ x, y }) || { x, y };
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
     type GrabDetail = {
-      id: string; mode: 'insert' | 'handle'; index?: number;
+      id: string; shape: EdgeShape;
       clientX: number; clientY: number;
       sourceX: number; sourceY: number; targetX: number; targetY: number;
-      waypoints: Waypoint[]; virtualPoints: Waypoint[];
+      bend: { curvature?: number; offset?: number; stepPosition?: number };
     };
-    const dragRef: { current: { id: string; index: number; startX: number; startY: number; moved: boolean; before: Waypoint[] } | null } = { current: null };
+    const dragRef: {
+      current: {
+        id: string; shape: EdgeShape;
+        startX: number; startY: number; moved: boolean;
+        base: GrabDetail['bend'];
+        sx: number; sy: number; tx: number; ty: number;
+      } | null;
+    } = { current: null };
 
     const onGrab = (evt: Event) => {
       const d = (evt as CustomEvent<GrabDetail>).detail;
-      const edge = edgesRef.current.find(e => e.id === d.id);
-      if (!edge) return;
-      const p = toFlow(d.clientX, d.clientY);
-      const before: Waypoint[] = (edge.data?.waypoints as Waypoint[]) || [];
-      // Move the sole control point; fall back to the sampled virtual one.
-      const seed = before.length ? before : d.virtualPoints;
-      const wps: Waypoint[] = seed.length ? [...seed] : [p];
-      const index = d.mode === 'handle' ? (d.index ?? 0) : 0;
-      wps[index] = p; // place it under the cursor immediately
-      setEdges(edgesRef.current.map(e => e.id === d.id
-        ? { ...e, data: { ...e.data, waypoints: wps } } : e));
+      if (!edgesRef.current.some(e => e.id === d.id)) return;
       dragRef.current = {
-        id: d.id, index,
-        startX: d.clientX, startY: d.clientY, moved: false, before,
+        id: d.id, shape: d.shape,
+        startX: d.clientX, startY: d.clientY, moved: false,
+        base: { ...d.bend },
+        sx: d.sourceX, sy: d.sourceY, tx: d.targetX, ty: d.targetY,
       };
     };
 
     const onMove = (evt: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
-      if (!drag.moved && Math.abs(evt.clientX - drag.startX) + Math.abs(evt.clientY - drag.startY) < 3) return;
+      const screenDx = evt.clientX - drag.startX;
+      const screenDy = evt.clientY - drag.startY;
+      if (!drag.moved && Math.abs(screenDx) + Math.abs(screenDy) < 3) return;
       drag.moved = true;
       evt.preventDefault();
-      const p = toFlow(evt.clientX, evt.clientY);
-      setEdges(edgesRef.current.map(e => e.id === drag.id ? (() => {
-        const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
-        return { ...e, data: { ...e.data, waypoints: wps.map((w, i) => i === drag.index ? p : w) } };
-      })() : e));
-    };
-    const onUp = () => {
-      const drag = dragRef.current;
-      dragRef.current = null;
-      // A plain click only selects — restore whatever geometry was there.
-      if (drag && !drag.moved) {
-        setEdges(edgesRef.current.map(e => e.id === drag.id
-          ? { ...e, data: { ...e.data, waypoints: drag.before.length ? drag.before : undefined } } : e));
+      const zoom = rfInstance.current?.getZoom?.() || 1;
+      const dx = screenDx / zoom, dy = screenDy / zoom;
+      const base = drag.base;
+      let bend: GrabDetail['bend'];
+      if (drag.shape === 'default') {
+        // Bézier: horizontal drag deepens/shallows the S-bend; vertical drag
+        // contributes a little so the gesture feels responsive either way.
+        const delta = dx + Math.abs(dy) * 0.5;
+        bend = { curvature: clamp((base.curvature ?? 0.25) + delta / 220, 0.05, 1) };
+      } else {
+        // Elbows: horizontal drag slides the bend along the connection,
+        // vertical drag changes how far the bend sits from the endpoints.
+        const span = Math.max(Math.abs(drag.tx - drag.sx), Math.abs(drag.ty - drag.sy), 1);
+        bend = {
+          stepPosition: clamp((base.stepPosition ?? 0.5) + (dx + dy * 0.5) / span, 0.1, 0.9),
+          offset: clamp((base.offset ?? 20) + Math.abs(dy) / 2, 8, 120),
+        };
       }
+      setEdges(edgesRef.current.map(e => e.id === drag.id
+        ? { ...e, data: { ...e.data, bend: { ...base, ...bend } } } : e));
     };
 
-    const onPointRemove = (evt: Event) => {
-      const { id, index } = (evt as CustomEvent<{ id: string; index: number }>).detail;
-      setEdges(edgesRef.current.map(e => e.id === id ? (() => {
-        const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
-        return { ...e, data: { ...e.data, waypoints: wps.filter((_, i) => i !== index) } };
-      })() : e));
-    };
+    const onUp = () => { dragRef.current = null; };
 
     window.addEventListener('wf-edge-grab', onGrab);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-    window.addEventListener('wf-edge-point-remove', onPointRemove);
     return () => {
       window.removeEventListener('wf-edge-grab', onGrab);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
-      window.removeEventListener('wf-edge-point-remove', onPointRemove);
     };
   }, [setEdges]);
 
@@ -263,18 +263,24 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
   /** Remove per-edge geometry overrides — back to the shape's default. */
   const resetGeometry = useCallback((edgeId: string) => {
     setEdges(edges.map(e => e.id === edgeId
-      ? { ...e, data: { ...e.data, bend: undefined, waypoints: undefined } } : e));
+      ? { ...e, data: { ...e.data, bend: undefined } } : e));
     setMenu(null);
   }, [edges, setEdges]);
 
   // Apply a shape to one edge, or to every edge (also becomes the new default
-  // for edges drawn afterwards). Shape is persisted in data for draft reload.
+  // for edges drawn afterwards). Geometry from the old shape is discarded —
+  // a curvature on a Bézier means nothing on an elbow — so switching shape
+  // always shows that shape's untouched default.
   const applyShape = useCallback((shape: EdgeShape, edgeId?: string) => {
+    const apply = (e: Edge) => ({
+      ...shapeEdge(e, shape),
+      data: { ...e.data, edgeShape: shape, bend: undefined },
+    });
     if (edgeId) {
-      setEdges(edges.map(e => e.id === edgeId ? shapeEdge(e, shape) : e));
+      setEdges(edges.map(e => e.id === edgeId ? apply(e) : e));
     } else {
       setDefaultShape(shape);
-      setEdges(edges.map(e => shapeEdge(e, shape)));
+      setEdges(edges.map(apply));
     }
     setMenu(null);
   }, [edges, setEdges]);
@@ -369,7 +375,9 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
           })}
         </div>
         <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70 max-w-[190px] leading-relaxed">
-          {lang === 'zh' ? '直接拖线即可拉伸 · 双击控制点删除 · 左下角切线型' : 'Drag the line to stretch · double-click a grip to remove · switch shape at bottom-left'}
+          {lang === 'zh'
+            ? '拖曲线改弯曲 · 拖折线改折点 · 直线无控制点 · 切线型会重置调整'
+            : 'Drag curves to bend · drag elbows to move the bend · no grip on straight · switching shape resets adjustment'}
         </div>
       </div>
 
@@ -503,7 +511,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
                   </button>
                 ))}
               </div>
-              {((edge?.data as any)?.bend || (edge?.data as any)?.waypoints?.length > 0) && (
+              {!!(edge?.data as any)?.bend && (
                 <button onClick={() => resetGeometry(menu.edgeId!)}
                   className="w-full text-left px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-700 hover:text-white transition-colors">
                   {lang === 'zh' ? '↺ 重置线形调整' : '↺ Reset shape adjustment'}

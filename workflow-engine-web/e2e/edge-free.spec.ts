@@ -1,20 +1,20 @@
 import { test, expect } from './fixtures';
 
 /**
- * Elastic edges: a selected edge exposes virtual grips sampled from the
- * actual path; dragging one stretches the spline, double-click removes a
- * real control point. All geometry round-trips through the draft.
+ * Elbow edges drag differently from curves: the gesture moves the bend along
+ * the connection (stepPosition) and changes its distance from the endpoints
+ * (offset). Straight edges have no geometry and therefore no grip at all.
  */
-test.describe('Elastic edge grips', () => {
-  test('drag a grip to reshape and double-click to remove it', async ({ page, api }) => {
-    const name = `Grip Edge ${Date.now()}`;
+test.describe('Shape-specific edge dragging', () => {
+  test('elbow drag moves the bend; straight edges expose no grip', async ({ page, api }) => {
+    const name = `Elbow Drag ${Date.now()}`;
     const draft = await api.importDraft(name,
       [
         { id: 'a', type: 'startEvent', position: { x: 120, y: 160 }, data: { name: 'Start' } },
         { id: 'b', type: 'userTask', position: { x: 520, y: 260 }, data: { name: 'Review', assignee: 'u' } },
       ],
       [
-        { id: 'e1', source: 'a', target: 'b', data: { edgeType: 'direct', edgeShape: 'default' } },
+        { id: 'e1', source: 'a', target: 'b', data: { edgeType: 'direct', edgeShape: 'smoothstep' } },
       ]);
 
     let targetPage = 1;
@@ -30,41 +30,39 @@ test.describe('Elastic edge grips', () => {
     await page.getByText(name, { exact: false }).first().click();
     await expect(page.locator('.react-flow__edge')).toHaveCount(1, { timeout: 10000 });
 
-    // Selecting the edge reveals exactly one virtual grip (no clutter).
     const path = page.locator('.react-flow__edge-path').first();
+    const dBefore = await path.getAttribute('d');
     await path.click({ force: true });
-    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1, { timeout: 5000 });
+    const grip = page.locator('[data-edge-grip]').first();
+    await expect(grip).toBeVisible({ timeout: 5000 });
+    const box = await grip.boundingBox();
 
-    // Drag the grip — the virtual point is materialised into a waypoint.
-    const grip = page.locator('[data-edge-waypoint="0"]').first();
-    const before = await grip.boundingBox();
-    expect(before).not.toBeNull();
-    await page.mouse.move(before!.x + before!.width / 2, before!.y + before!.height / 2);
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
-    await page.mouse.move(before!.x - 40, before!.y + 100, { steps: 10 });
+    await page.mouse.move(box!.x + box!.width / 2 + 120, box!.y + box!.height / 2 + 70, { steps: 12 });
     await page.mouse.up();
-    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1);
-    const after = await grip.boundingBox();
-    expect(Math.abs(after!.y - before!.y)).toBeGreaterThan(20);
 
-    // Repeated line-body drags never add more dots — still exactly one.
-    const box = await path.boundingBox();
-    await page.mouse.move(box!.x + box!.width / 3, box!.y + box!.height / 3);
-    await page.mouse.down();
-    await page.mouse.move(box!.x + box!.width / 3 + 30, box!.y + box!.height / 3 - 50, { steps: 8 });
-    await page.mouse.up();
-    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1);
-
-    // Double-click removes the real control point. The grip stays visible as
-    // a freshly sampled virtual one, so the edge remains draggable.
-    await page.locator('[data-edge-waypoint="0"]').first().dblclick();
-    await expect(page.locator('[data-edge-waypoint]')).toHaveCount(1);
-
-    // Autosave debounce is 10s.
+    expect(await path.getAttribute('d')).not.toBe(dBefore);
     await page.waitForTimeout(11500);
-    const saved: any = await api.getDraft(draft.id);
-    const routed = saved.edges.filter((e: any) => e.data?.waypoints?.length > 0);
-    // The double-click removed the point, so the saved edge has none.
-    expect(routed.length).toBe(0);
+    let saved: any = await api.getDraft(draft.id);
+    let e: any = saved.edges.find((x: any) => x.id === 'e1');
+    expect(e.data.bend.stepPosition).toBeGreaterThan(0.5);
+    expect(e.data.bend.offset).toBeGreaterThan(20);
+
+    // Switch to straight globally: no grip should be rendered even when the
+    // edge stays selected, and the path becomes a plain line.
+    await page.locator('svg[aria-label="straight"]').first().click();
+    await expect.poll(async () =>
+      (await page.locator('.react-flow__edge').first().getAttribute('class')) || ''
+    ).toContain('react-flow__edge-straight');
+    await expect(page.locator('[data-edge-grip]')).toHaveCount(0, { timeout: 5000 });
+    const dStraight = await page.locator('.react-flow__edge-path').first().getAttribute('d');
+    expect(dStraight).not.toContain(' C ');
+
+    await page.waitForTimeout(11500);
+    saved = await api.getDraft(draft.id);
+    e = saved.edges.find((x: any) => x.id === 'e1');
+    expect(e.data.edgeShape).toBe('straight');
+    expect(e.data.bend).toBeUndefined();
   });
 });

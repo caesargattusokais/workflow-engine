@@ -1,23 +1,24 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
-  EdgeLabelRenderer, getBezierPath, getSmoothStepPath, getStraightPath, Position,
+  EdgeLabelRenderer, getSmoothStepPath, getStraightPath, Position,
   type EdgeProps,
 } from '@xyflow/react';
 import { getEdgeShape, type EdgeShape, type Waypoint } from './edgeStyles';
 
 /**
- * ProcessOn-style elastic edges:
- *  - press anywhere on the line and drag → its single control point moves
- *    under the cursor and the line stretches like a rubber band
- *  - the selected edge shows just one grip (no clutter); drag to reshape,
- *    double-click to remove it
- *  - the routed path is a Catmull-Rom spline through
- *    [source, ...waypoints, target], so dragging is always smooth
+ * Edges whose geometry is edited by dragging the line itself — with a
+ * shape-specific meaning, matching the four preset line types:
  *
- * Before the first drag the preset shape (curve/rounded/elbow/straight) is
- * rendered as-is. On selection we sample one *virtual* grip from the actual
- * SVG path, so grabbing it never makes the line jump. Geometry lives in
- * `data.waypoints` and survives draft save/load; YAML export ignores it.
+ *  - curve:        drag changes the Bézier curvature (the S-bend depth)
+ *  - rounded/elbow: drag moves the elbow (stepPosition) and its distance
+ *                   from the endpoints (offset)
+ *  - straight:     no geometry to edit — no grip, no drag
+ *
+ * Selecting an edge reveals a single grip sampled from the *rendered* path
+ * (at t=0.25 for curves, where curvature actually moves the point; at the
+ * midpoint for elbows). Dragging it never makes the line jump because the
+ * drag starts from the shape's current parameters. Geometry lives in
+ * `data.bend` and survives draft save/load; YAML export ignores it.
  */
 export interface BendConfig {
   curvature?: number;
@@ -29,32 +30,37 @@ export interface AdjustableEdgeData extends Record<string, unknown> {
   edgeType?: string;
   edgeShape?: EdgeShape;
   bend?: BendConfig;
-  waypoints?: Waypoint[];
 }
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
 }
 
-/** Catmull-Rom spline through the given points, emitted as cubic Béziers. */
-function smoothPath(pts: Waypoint[]): string {
-  if (pts.length < 2) return '';
-  let d = `M ${pts[0].x},${pts[0].y}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2] || p2;
-    const c1x = p1.x + (p2.x - p0.x) / 6;
-    const c1y = p1.y + (p2.y - p0.y) / 6;
-    const c2x = p2.x - (p3.x - p1.x) / 6;
-    const c2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${c1x},${c1y} ${c2x},${c2y} ${p2.x},${p2.y}`;
-  }
-  return d;
+type Props = EdgeProps & { data?: AdjustableEdgeData };
+
+/** Where on the rendered path the grip sits for a given shape. */
+function gripFraction(shape: EdgeShape): number {
+  return shape === 'default' ? 0.25 : 0.5;
 }
 
-type Props = EdgeProps & { data?: AdjustableEdgeData };
+/**
+ * ReactFlow's getBezierPath ignores `curvature` for forward connections
+ * (`calculateControlOffset` returns 0.5 * distance when distance >= 0), so a
+ * curvature grip built on it appears to do nothing. Emit the cubic ourselves:
+ * control points extend along the connection axis by curvature * span. At the
+ * default 0.25 this matches ReactFlow's built-in S-curve exactly.
+ */
+function curvedPath(
+  sx: number, sy: number, tx: number, ty: number,
+  curvature: number, vertical: boolean,
+): [string, number, number] {
+  const span = vertical ? Math.abs(ty - sy) : Math.abs(tx - sx);
+  const off = span * curvature * 2;
+  const d = vertical
+    ? `M${sx},${sy} C${sx},${sy + off} ${tx},${ty - off} ${tx},${ty}`
+    : `M${sx},${sy} C${sx + off},${sy} ${tx - off},${ty} ${tx},${ty}`;
+  return [d, (sx + tx) / 2, (sy + ty) / 2];
+}
 
 export default function AdjustableEdge({
   id, sourceX, sourceY, targetX, targetY,
@@ -62,28 +68,19 @@ export default function AdjustableEdge({
   markerEnd, style, data, selected, interactionWidth,
 }: Props) {
   const shape = getEdgeShape({ data });
-  const waypoints: Waypoint[] = data?.waypoints || [];
-  const routed = waypoints.length > 0;
+  const adjustable = shape !== 'straight';
+  const bend: BendConfig = data?.bend || {};
 
   let path: string, labelX: number, labelY: number;
-  if (routed) {
-    const pts = [{ x: sourceX, y: sourceY }, ...waypoints, { x: targetX, y: targetY }];
-    path = smoothPath(pts);
-    const mid = pts[Math.floor(pts.length / 2)];
-    const a = pts[Math.floor((pts.length - 1) / 2)];
-    const b = pts[Math.ceil((pts.length - 1) / 2)];
-    labelX = (a.x + b.x) / 2; labelY = (a.y + b.y) / 2;
-    void mid;
-  } else if (shape === 'straight') {
+  if (shape === 'straight') {
     [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
   } else if (shape === 'default') {
-    const curvature = clamp(data?.bend?.curvature ?? 0.25, 0.05, 1);
-    [path, labelX, labelY] = getBezierPath({
-      sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, curvature,
-    });
+    const curvature = clamp(bend.curvature ?? 0.25, 0.05, 1);
+    const vertical = sourcePosition === Position.Top || sourcePosition === Position.Bottom;
+    [path, labelX, labelY] = curvedPath(sourceX, sourceY, targetX, targetY, curvature, vertical);
   } else {
-    const offset = clamp(data?.bend?.offset ?? 20, 8, 120);
-    const stepPosition = clamp(data?.bend?.stepPosition ?? 0.5, 0.1, 0.9);
+    const offset = clamp(bend.offset ?? 20, 8, 120);
+    const stepPosition = clamp(bend.stepPosition ?? 0.5, 0.1, 0.9);
     [path, labelX, labelY] = getSmoothStepPath({
       sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition,
       borderRadius: shape === 'smoothstep' ? Math.min(offset / 2, 20) : 0,
@@ -91,43 +88,35 @@ export default function AdjustableEdge({
     });
   }
 
-  // One virtual grip at the path midpoint. A single control point keeps the
-  // interaction clean — no accumulating dots to fight with. It is sampled
-  // from the rendered path so the first drag never makes the line jump.
+  // Sample a single virtual grip from the actual rendered path so the grip
+  // always sits on the line and the first drag never jumps.
   const pathRef = useRef<SVGPathElement>(null);
-  const [virtualPoints, setVirtualPoints] = useState<Waypoint[]>([]);
+  const [gripPoint, setGripPoint] = useState<Waypoint | null>(null);
   useLayoutEffect(() => {
-    if (!selected || routed) { setVirtualPoints([]); return; }
+    if (!selected || !adjustable) { setGripPoint(null); return; }
     const el = pathRef.current;
     if (!el) return;
     try {
       const len = el.getTotalLength();
       if (!len) return;
-      const p = el.getPointAtLength(len / 2);
-      setVirtualPoints([{ x: p.x, y: p.y }]);
+      const p = el.getPointAtLength(len * gripFraction(shape));
+      setGripPoint({ x: p.x, y: p.y });
     } catch { /* jsdom / non-SVG environment */ }
-  }, [selected, routed, path]);
+  }, [selected, adjustable, shape, path]);
 
-  const grips = routed ? waypoints : virtualPoints;
-
-  // ── Grab: either the line body or the single grip ──
-  const grab = useCallback((mode: 'insert' | 'handle', e: React.PointerEvent, index?: number) => {
-    if (e.button !== 0) return;
+  // ── Grab: line body or the single grip — both map to shape parameters ──
+  const grab = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 0 || !adjustable) return;
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('wf-edge-grab', {
       detail: {
-        id, mode, index,
+        id, shape,
         clientX: e.clientX, clientY: e.clientY,
         sourceX, sourceY, targetX, targetY,
-        waypoints, virtualPoints,
+        bend,
       },
     }));
-  }, [id, sourceX, sourceY, targetX, targetY, waypoints, virtualPoints]);
-
-  const removePoint = useCallback((index: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    window.dispatchEvent(new CustomEvent('wf-edge-point-remove', { detail: { id, index } }));
-  }, [id]);
+  }, [id, shape, adjustable, bend, sourceX, sourceY, targetX, targetY]);
 
   const at = (x: number, y: number): React.CSSProperties => ({
     transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
@@ -136,7 +125,7 @@ export default function AdjustableEdge({
 
   return (
     <>
-      {/* Visible line — ref used to sample virtual grips */}
+      {/* Visible line — ref used to sample the virtual grip */}
       <path
         ref={pathRef}
         id={id}
@@ -152,24 +141,23 @@ export default function AdjustableEdge({
         stroke="transparent"
         strokeWidth={interactionWidth ?? 20}
         className="react-flow__edge-interaction"
-        style={{ cursor: 'grab', pointerEvents: 'stroke' }}
-        onPointerDown={e => grab('insert', e)}
+        style={{ cursor: adjustable ? 'grab' : 'default', pointerEvents: 'stroke' }}
+        onPointerDown={grab}
       />
-      {selected && grips.length > 0 && (
+      {selected && adjustable && gripPoint && (
         <EdgeLabelRenderer>
-          {grips.map((wp, i) => (
-            <div key={`wp-${i}`} className="nodrag nopan absolute" style={{ ...at(wp.x, wp.y), zIndex: 1002 }}
-              title="拖动拉伸连线 · 双击删除控制点">
-              <div
-                data-edge-waypoint={i}
-                onPointerDown={e => grab('handle', e, i)}
-                onDoubleClick={e => removePoint(i, e)}
-                className="w-3 h-3 rounded-full cursor-grab active:cursor-grabbing
-                           bg-indigo-400 border-2 border-white shadow-[0_0_8px_rgba(129,140,248,0.9)]
-                           hover:bg-indigo-300 hover:scale-125 transition-transform"
-              />
-            </div>
-          ))}
+          <div className="nodrag nopan absolute" style={{ ...at(gripPoint.x, gripPoint.y), zIndex: 1002 }}
+            title={shape === 'default'
+              ? '拖动手柄改变弯曲程度'
+              : '拖动手柄移动折点：横向改位置，纵向改距离'}>
+            <div
+              data-edge-grip={id}
+              onPointerDown={grab}
+              className="w-3 h-3 rounded-full cursor-grab active:cursor-grabbing
+                         bg-indigo-400 border-2 border-white shadow-[0_0_8px_rgba(129,140,248,0.9)]
+                         hover:bg-indigo-300 hover:scale-125 transition-transform"
+            />
+          </div>
         </EdgeLabelRenderer>
       )}
     </>
