@@ -7,7 +7,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { nodeTypes } from './nodes';
-import AdjustableEdge, { DEFAULT_BEND, type BendConfig } from './AdjustableEdge';
+import AdjustableEdge from './AdjustableEdge';
 import {
   EDGE_STYLES, getEdgeStyle, getEdgeMarker, styleEdgeForType,
   EDGE_SHAPES, getEdgeShape, shapeEdge, DEFAULT_EDGE_SHAPE,
@@ -52,56 +52,82 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     return () => window.removeEventListener('click', close);
   }, []);
 
-  // ── Edge geometry: preset bends + free waypoints ──────────────
-  // AdjustableEdge emits pointer deltas in screen px; convert to flow units
-  // with the live zoom and write back to the edge's data so drafts persist it.
+  // ── Elastic edge dragging ─────────────────────────────────────
+  // AdjustableEdge signals a grab with client coordinates. We convert them to
+  // flow coordinates (zoom/pan aware), insert a control point at the nearest
+  // segment when the line body was grabbed, then follow pointermove globally
+  // so the line stretches like a rubber band even when the cursor leaves it.
   useEffect(() => {
-    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-    const zoom = () => rfInstance.current?.getZoom?.() || 1;
-
-    // Preset shape: one grip maps to curvature / offset + stepPosition.
-    type DragDetail = {
-      id: string; dx: number; dy: number;
-      base: Required<BendConfig>; shape: EdgeShape;
+    const distToSegment = (p: Waypoint, a: Waypoint, b: Waypoint) => {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len2 = dx * dx + dy * dy;
+      if (!len2) return Math.hypot(p.x - a.x, p.y - a.y);
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+      return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
     };
-    const onBendDrag = (evt: Event) => {
-      const { id, dx, dy, base, shape } = (evt as CustomEvent<DragDetail>).detail;
-      const fx = dx / zoom(), fy = dy / zoom();
-      let bend: BendConfig;
-      if (shape === 'default') {
-        const mag = Math.max(Math.abs(fx), Math.abs(fy) * 0.6);
-        bend = { curvature: clamp(base.curvature + mag / 180, 0.05, 1) };
+    const toFlow = (x: number, y: number): Waypoint =>
+      rfInstance.current?.screenToFlowPosition?.({ x, y }) || { x, y };
+
+    type GrabDetail = {
+      id: string; mode: 'insert' | 'handle'; index?: number;
+      clientX: number; clientY: number;
+      sourceX: number; sourceY: number; targetX: number; targetY: number;
+      waypoints: Waypoint[]; virtualPoints: Waypoint[];
+    };
+    const dragRef: { current: { id: string; index: number; mode: 'insert' | 'handle'; startX: number; startY: number; moved: boolean; countBefore: number } | null } = { current: null };
+
+    const onGrab = (evt: Event) => {
+      const d = (evt as CustomEvent<GrabDetail>).detail;
+      if (!edgesRef.current.some(e => e.id === d.id)) return;
+      const p = toFlow(d.clientX, d.clientY);
+      // Virtual grips become real on the first grab — no shape jump.
+      const wps: Waypoint[] = d.waypoints.length ? [...d.waypoints] : [...d.virtualPoints];
+      let index: number;
+      if (d.mode === 'handle') {
+        index = d.index ?? 0;
       } else {
-        bend = {
-          offset: clamp(base.offset + Math.abs(fx) * Math.sign(fx || 1) / 2, 8, 120),
-          stepPosition: clamp(base.stepPosition + fy / 240, 0.1, 0.9),
-        };
+        // Insert at the segment under the cursor.
+        const pts = [{ x: d.sourceX, y: d.sourceY }, ...wps, { x: d.targetX, y: d.targetY }];
+        let best = 0, bestDist = Infinity;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const dist = distToSegment(p, pts[i], pts[i + 1]);
+          if (dist < bestDist) { bestDist = dist; best = i; }
+        }
+        index = best;
+        wps.splice(index, 0, p);
       }
-      setEdges(edgesRef.current.map(e => e.id === id
-        ? { ...e, data: { ...e.data, bend: { ...base, ...bend } } } : e));
+      const countBefore = (edgesRef.current.find(e => e.id === d.id)?.data?.waypoints as Waypoint[] || []).length;
+      setEdges(edgesRef.current.map(e => e.id === d.id
+        ? { ...e, data: { ...e.data, waypoints: wps } } : e));
+      dragRef.current = {
+        id: d.id, index, mode: d.mode,
+        startX: d.clientX, startY: d.clientY, moved: false, countBefore,
+      };
     };
 
-    // Free routing: drag one waypoint to an absolute flow position.
-    type PointDrag = { id: string; index: number; dx: number; dy: number; base: Waypoint[] };
-    const onPointDrag = (evt: Event) => {
-      const { id, index, dx, dy, base } = (evt as CustomEvent<PointDrag>).detail;
-      if (!base[index]) return;
-      const x = clamp(base[index].x + dx / zoom(), -20000, 20000);
-      const y = clamp(base[index].y + dy / zoom(), -20000, 20000);
-      const waypoints = base.map((p, i) => i === index ? { x, y } : p);
-      setEdges(edgesRef.current.map(e => e.id === id
-        ? { ...e, data: { ...e.data, waypoints } } : e));
-    };
-
-    // Insert at segment `index`: 0 = before first waypoint, n = after last.
-    type PointAdd = { id: string; index: number; x: number; y: number };
-    const onPointAdd = (evt: Event) => {
-      const { id, index, x, y } = (evt as CustomEvent<PointAdd>).detail;
-      setEdges(edgesRef.current.map(e => e.id === id ? (() => {
+    const onMove = (evt: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      if (!drag.moved && Math.abs(evt.clientX - drag.startX) + Math.abs(evt.clientY - drag.startY) < 3) return;
+      drag.moved = true;
+      evt.preventDefault();
+      const p = toFlow(evt.clientX, evt.clientY);
+      setEdges(edgesRef.current.map(e => e.id === drag.id ? (() => {
         const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
-        const at = clamp(index, 0, wps.length);
-        return { ...e, data: { ...e.data, waypoints: [...wps.slice(0, at), { x, y }, ...wps.slice(at)] } };
+        return { ...e, data: { ...e.data, waypoints: wps.map((w, i) => i === drag.index ? p : w) } };
       })() : e));
+    };
+    const onUp = () => {
+      const drag = dragRef.current;
+      dragRef.current = null;
+      // A plain click on the line should only select it — undo the inserted
+      // control point if the pointer never really moved.
+      if (drag && !drag.moved && drag.mode === 'insert') {
+        setEdges(edgesRef.current.map(e => e.id === drag.id ? (() => {
+          const wps: Waypoint[] = (e.data?.waypoints as Waypoint[]) || [];
+          return { ...e, data: { ...e.data, waypoints: wps.filter((_, i) => i !== drag.index) } };
+        })() : e));
+      }
     };
 
     const onPointRemove = (evt: Event) => {
@@ -112,14 +138,16 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
       })() : e));
     };
 
-    window.addEventListener('wf-edge-bend-drag', onBendDrag);
-    window.addEventListener('wf-edge-point-drag', onPointDrag);
-    window.addEventListener('wf-edge-point-add', onPointAdd);
+    window.addEventListener('wf-edge-grab', onGrab);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     window.addEventListener('wf-edge-point-remove', onPointRemove);
     return () => {
-      window.removeEventListener('wf-edge-bend-drag', onBendDrag);
-      window.removeEventListener('wf-edge-point-drag', onPointDrag);
-      window.removeEventListener('wf-edge-point-add', onPointAdd);
+      window.removeEventListener('wf-edge-grab', onGrab);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('wf-edge-point-remove', onPointRemove);
     };
   }, [setEdges]);
@@ -361,7 +389,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
           })}
         </div>
         <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70 max-w-[190px] leading-relaxed">
-          {lang === 'zh' ? '选中连线：拖折点移动 · 点 + 加折点 · 双击删折点 · 左下角切线型' : 'Select edge → drag bend / + to add / dbl-click to remove · switch shape at bottom-left'}
+          {lang === 'zh' ? '直接拖线即可拉伸 · 双击控制点删除 · 左下角切线型' : 'Drag the line to stretch · double-click a grip to remove · switch shape at bottom-left'}
         </div>
       </div>
 

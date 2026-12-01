@@ -55,20 +55,19 @@ export function styleEdgeForType<T extends { data?: Record<string, unknown>; sty
  * survives draft save/load; ReactFlow's `edge.type` is derived from it.
  * Values are ReactFlow's built-in edge type names — no custom edge needed.
  */
-export type EdgeShape = 'free' | 'smoothstep' | 'default' | 'straight' | 'step';
+export type EdgeShape = 'smoothstep' | 'default' | 'straight' | 'step';
 
-/** A freely draggable bend point, in flow coordinates. */
+/** A freely draggable control point, in flow coordinates. */
 export interface Waypoint { x: number; y: number }
 
 export const EDGE_SHAPES: Record<EdgeShape, { label: string; labelZh: string; icon: string }> = {
-  free:       { label: 'Free',     labelZh: '自由连线', icon: 'M2 14 L8 14 L13 4 L20 4' },
   smoothstep: { label: 'Rounded', labelZh: '圆角折线', icon: 'M2 14 h5 a3 3 0 0 0 3 -3 v-6 a3 3 0 0 1 3 -3 h5' },
   default:    { label: 'Curve',    labelZh: '曲线',     icon: 'M2 14 C 9 14, 9 2, 20 2' },
   straight:   { label: 'Straight', labelZh: '直线',     icon: 'M2 14 L20 2' },
   step:       { label: 'Elbow',    labelZh: '直角折线', icon: 'M2 14 h8 v-12 h10' },
 };
 
-export const DEFAULT_EDGE_SHAPE: EdgeShape = 'free';
+export const DEFAULT_EDGE_SHAPE: EdgeShape = 'smoothstep';
 
 export function isEdgeShape(v: unknown): v is EdgeShape {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(EDGE_SHAPES, v);
