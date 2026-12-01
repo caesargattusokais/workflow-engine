@@ -474,3 +474,16 @@
 @media (prefers-reduced-motion: reduce) {
   [class^="auth-"], [class*=" auth-"] { animation: none !important; transition: none !important; }
 }
+
+/* ── Flow Tree (read-only presentation view) ─────────────────────────── */
+@keyframes ft-dash-flow {
+  from { stroke-dashoffset: 28; }
+  to   { stroke-dashoffset: 0; }
+}
+.ft-flow {
+  animation: ft-dash-flow 1.6s linear infinite;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-flow { animation: none; opacity: .35; }
+}

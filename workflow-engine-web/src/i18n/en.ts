@@ -1,7 +1,17 @@
 import type { Translations } from './zh';
 
 const en: Translations = {
-  app: { designer: 'Designer', monitor: 'Monitor', dashboard: 'Dashboard', settings: 'AI Settings', settingsConfigured: 'AI configured', settingsNotConfigured: 'AI not configured — click to set up' },
+  app: { designer: 'Designer', monitor: 'Monitor', dashboard: 'Dashboard', flowtree: 'Flow Tree', settings: 'AI Settings', settingsConfigured: 'AI configured', settingsNotConfigured: 'AI not configured — click to set up' },
+  flowtree: {
+    title: 'Flow Tree',
+    subtitle: 'Pick a draft to see its structure as cards',
+    assignedTo: 'Assigned to',
+    readOnlyHint: 'Read-only · drafts are never modified',
+    noDraft: 'No drafts yet',
+    noDraftHint: 'Create a flow in the Designer first',
+    empty: 'Empty flow',
+    emptyHint: 'This draft has no nodes yet',
+  },
   designer: {
     draftList: 'Drafts',
     import: 'Import',

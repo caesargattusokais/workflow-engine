@@ -1,5 +1,15 @@
 const zh = {
-  app: { designer: '设计器', monitor: '监控', dashboard: '看板', settings: 'AI 设置', settingsConfigured: 'AI 已配置', settingsNotConfigured: 'AI 未配置，点击设置' },
+  app: { designer: '设计器', monitor: '监控', dashboard: '看板', flowtree: '流程树', settings: 'AI 设置', settingsConfigured: 'AI 已配置', settingsNotConfigured: 'AI 未配置，点击设置' },
+  flowtree: {
+    title: '流程树',
+    subtitle: '选择一个草稿，以卡片形式查看流程结构',
+    assignedTo: '负责人',
+    readOnlyHint: '只读视图 · 不修改草稿',
+    noDraft: '暂无草稿',
+    noDraftHint: '先在「设计器」里创建一个流程',
+    empty: '空流程',
+    emptyHint: '这个草稿还没有节点',
+  },
   designer: {
     draftList: '草稿列表',
     import: '导入',

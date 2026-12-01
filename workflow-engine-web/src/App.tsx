@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { GitBranch, Activity, BarChart3, Settings2, Sparkles, LogOut, Users } from 'lucide-react';
+import { GitBranch, Activity, BarChart3, Network, Settings2, Sparkles, LogOut, Users } from 'lucide-react';
 import LanguageSwitcher, { useT } from './i18n';
 import DesignerPage from './designer/DesignerPage';
 import MonitorPage from './monitor/MonitorPage';
 import Dashboard from './monitor/Dashboard';
+import FlowTreePage from './flowtree/FlowTreePage';
 import AiConfigModal from './designer/AiConfigModal';
 import GroupManagePage from './groups/GroupManagePage';
 import LoginPage from './auth/LoginPage';
@@ -12,7 +13,7 @@ import { useToasts, ToastContainer, showToast } from './api/toast';
 import { getAiConfig, getAuthMe, getAuthStatus, logout, onUnauthorized, currentGroup, setCurrentGroup, type LoginUser } from './api/client';
 
 export default function App() {
-  const [tab, setTab] = useState<'designer' | 'monitor' | 'dashboard' | 'groups'>('designer');
+  const [tab, setTab] = useState<'designer' | 'monitor' | 'dashboard' | 'flowtree' | 'groups'>('designer');
   const [monitorDefId, setMonitorDefId] = useState<string | null>(null);
   const [monitorInstId, setMonitorInstId] = useState<string | null>(null);
   const [showAiConfig, setShowAiConfig] = useState(false);
@@ -122,6 +123,12 @@ export default function App() {
           <BarChart3 size={14} strokeWidth={2} />
           {t.app.dashboard}
         </button>
+        <button onClick={() => setTab('flowtree')}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors
+            ${tab === 'flowtree' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-400 hover:text-gray-100 hover:bg-gray-800'}`}>
+          <Network size={14} strokeWidth={2} />
+          {t.app.flowtree}
+        </button>
         <button onClick={() => setTab('groups')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium transition-colors
             ${tab === 'groups' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-400 hover:text-gray-100 hover:bg-gray-800'}`}>
@@ -169,6 +176,7 @@ export default function App() {
         {tab === 'designer' && <DesignerPage key={groupId} onNavigate={handleNavigate} />}
         {tab === 'monitor' && <MonitorPage key={groupId} initialDefId={monitorDefId} initialInstId={monitorInstId} />}
         {tab === 'dashboard' && <Dashboard key={groupId} />}
+        {tab === 'flowtree' && <FlowTreePage key={groupId} />}
         {tab === 'groups' && <GroupManagePage currentUser={currentUser} onMembershipChanged={refreshMe} />}
       </main>
       {showAiConfig && (
