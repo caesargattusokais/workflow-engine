@@ -76,8 +76,9 @@ test.describe('Free-direction edge dragging', () => {
     await page.waitForTimeout(11500);
     let saved: any = await api.getDraft(draft.id);
     let e: any = saved.edges.find((x: any) => x.id === 'e1');
-    expect(e.data.bend.point).toBeTruthy();
-    expect(Number.isFinite(e.data.bend.point.x) && Number.isFinite(e.data.bend.point.y)).toBe(true);
+    // Body-drag on an elbow pulls out the first corner (stored as points[]).
+    expect(e.data.bend.points).toHaveLength(1);
+    expect(Number.isFinite(e.data.bend.points[0].x) && Number.isFinite(e.data.bend.points[0].y)).toBe(true);
 
     // Switch to straight globally: no grip should be rendered even when the
     // edge stays selected, and the path becomes a plain line.

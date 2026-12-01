@@ -59,8 +59,9 @@ test.describe('Curve edge dragging', () => {
     let saved: any = await api.getDraft(draft.id);
     let e: any = saved.edges.find((x: any) => x.id === 'e1');
     expect(e.data.edgeShape).toBe('default');
-    expect(e.data.bend.point).toBeTruthy();
-    expect(Number.isFinite(e.data.bend.point.x) && Number.isFinite(e.data.bend.point.y)).toBe(true);
+    // Curve keeps exactly one bulge point — no corners can be added to it.
+    expect(e.data.bend.points).toHaveLength(1);
+    expect(Number.isFinite(e.data.bend.points[0].x) && Number.isFinite(e.data.bend.points[0].y)).toBe(true);
 
     // Switch to elbow via the shape toolbar. This used to be a no-op because
     // waypoints outranked edgeShape; now the shape change wins immediately.

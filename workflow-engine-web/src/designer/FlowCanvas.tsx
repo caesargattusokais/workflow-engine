@@ -7,7 +7,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { nodeTypes } from './nodes';
-import AdjustableEdge from './AdjustableEdge';
+import AdjustableEdge, { MAX_CORNERS } from './AdjustableEdge';
 import {
   EDGE_STYLES, getEdgeStyle, getEdgeMarker, styleEdgeForType,
   EDGE_SHAPES, getEdgeShape, shapeEdge, DEFAULT_EDGE_SHAPE,
@@ -52,21 +52,60 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
     return () => window.removeEventListener('click', close);
   }, []);
 
-  // ── Freely draggable edge control point ─────────────────────
-  // One point, any direction. Its meaning depends on the line type (bow for
-  // curves, corner for elbows), but the gesture is always the same: the point
-  // goes exactly where the cursor goes (zoom/pan aware), with no axis limits.
-  // A plain click leaves geometry untouched; double-click restores the default.
+  // ── Edge gesture: move an existing corner / insert a new one ──
+  // The component emits `wf-edge-grab` with a mode:
+  //   move   → drag the corner at `index` (curve's single bulge or an elbow corner)
+  //   set    → first drag on a curve: create its single bulge at the cursor
+  //   insert → drag a "+" on an elbow segment: create a new corner at the cursor
+  // All coordinates are flow coordinates, so there is no axis restriction.
   useEffect(() => {
-    type GrabDetail = { id: string; clientX: number; clientY: number };
-    const dragRef: {
-      current: { id: string; startX: number; startY: number; moved: boolean } | null;
-    } = { current: null };
+    type GrabMode = 'move' | 'set' | 'insert';
+    type GrabDetail = { id: string; shape?: string; mode: GrabMode; index?: number; clientX: number; clientY: number };
+    type DragState = {
+      id: string; mode: GrabMode; index: number;
+      startX: number; startY: number; moved: boolean; inserted: boolean;
+    };
+    const dragRef: { current: DragState | null } = { current: null };
+
+    const toFlow = (x: number, y: number) =>
+      rfInstance.current?.screenToFlowPosition?.({ x, y }) || { x, y };
+
+    const readPoints = (edge: Edge): Array<{ x: number; y: number }> => {
+      const bend: any = (edge.data as any)?.bend;
+      if (bend?.points?.length) return bend.points;
+      if (bend?.point) return [bend.point];
+      return [];
+    };
+    const writePoints = (edge: Edge, points: Array<{ x: number; y: number }>): Edge => {
+      if (!points.length) return { ...edge, data: { ...edge.data, bend: undefined } };
+      return { ...edge, data: { ...edge.data, bend: { ...((edge.data as any)?.bend || {}), points, point: undefined } } };
+    };
 
     const onGrab = (evt: Event) => {
       const d = (evt as CustomEvent<GrabDetail>).detail;
-      if (!edgesRef.current.some(e => e.id === d.id)) return;
-      dragRef.current = { id: d.id, startX: d.clientX, startY: d.clientY, moved: false };
+      const edge = edgesRef.current.find(e => e.id === d.id);
+      if (!edge) return;
+      const pts = readPoints(edge);
+      const p = toFlow(d.clientX, d.clientY);
+
+      if (d.mode === 'move') {
+        const index = d.index ?? 0;
+        if (index >= pts.length) return;
+        dragRef.current = { id: d.id, mode: 'move', index, startX: d.clientX, startY: d.clientY, moved: false, inserted: false };
+        return;
+      }
+
+      // 'set' (curve) or 'insert' (elbow). Elbows are capped; curves keep one.
+      if (d.mode === 'insert' && pts.length >= MAX_CORNERS) return;
+      const index = d.mode === 'set' ? 0 : d.index ?? pts.length;
+      const next = [...pts];
+      if (d.mode === 'set' && next.length) next[0] = p;
+      else next.splice(Math.min(index, next.length), 0, p);
+      setEdges(edgesRef.current.map(e => e.id === d.id ? writePoints(e, next) : e));
+      dragRef.current = {
+        id: d.id, mode: d.mode, index: Math.min(index, next.length - 1),
+        startX: d.clientX, startY: d.clientY, moved: false, inserted: true,
+      };
     };
 
     const onMove = (evt: PointerEvent) => {
@@ -76,10 +115,15 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         && Math.abs(evt.clientX - drag.startX) + Math.abs(evt.clientY - drag.startY) < 3) return;
       drag.moved = true;
       evt.preventDefault();
-      const p = rfInstance.current?.screenToFlowPosition?.({ x: evt.clientX, y: evt.clientY })
-        || { x: evt.clientX, y: evt.clientY };
-      setEdges(edgesRef.current.map(e => e.id === drag.id
-        ? { ...e, data: { ...e.data, bend: { ...(e.data?.bend || {}), point: p } } } : e));
+      const p = toFlow(evt.clientX, evt.clientY);
+      setEdges(edgesRef.current.map(e => {
+        if (e.id !== drag.id) return e;
+        const pts = readPoints(e);
+        if (drag.index >= pts.length) return e;
+        const next = [...pts];
+        next[drag.index] = p;
+        return writePoints(e, next);
+      }));
     };
 
     const onUp = () => { dragRef.current = null; };
@@ -90,17 +134,28 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         ? { ...e, data: { ...e.data, bend: undefined } } : e));
     };
 
+    const onDeletePoint = (evt: Event) => {
+      const { id, index } = (evt as CustomEvent<{ id: string; index: number }>).detail;
+      setEdges(edgesRef.current.map(e => {
+        if (e.id !== id) return e;
+        const pts = readPoints(e).filter((_, i) => i !== index);
+        return writePoints(e, pts);
+      }));
+    };
+
     window.addEventListener('wf-edge-grab', onGrab);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
     window.addEventListener('wf-edge-point-clear', onClear);
+    window.addEventListener('wf-edge-point-delete', onDeletePoint);
     return () => {
       window.removeEventListener('wf-edge-grab', onGrab);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('wf-edge-point-clear', onClear);
+      window.removeEventListener('wf-edge-point-delete', onDeletePoint);
     };
   }, [setEdges]);
 
@@ -348,8 +403,8 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         </div>
         <div className="text-[10px] text-gray-600 mt-1.5 pt-1.5 border-t border-gray-700/70 max-w-[190px] leading-relaxed">
           {lang === 'zh'
-            ? '拖控制点调整走线（保留线型特性）· 双击恢复默认 · 切线型会重置调整'
-            : 'Drag the grip to reshape (keeps shape style) · double-click to reset · switching shape resets'}
+            ? '拖控制点调走线 · 悬停线段拖 + 加拐点（最多4个）· 双击拐点删除 · 切线型重置'
+            : 'Drag grip to reshape · hover a segment, drag + to add a corner (max 4) · double-click corner to remove · switching shape resets'}
         </div>
       </div>
 

@@ -6,24 +6,33 @@ import {
 import { getEdgeShape, type EdgeShape, type Waypoint } from './edgeStyles';
 
 /**
- * One freely draggable control point per edge — any direction, no axis limits.
- * Dragging RESHAPES the line while KEEPING each shape's own geometry:
+ * Adjustable edges: one grip starts the gesture, more can be pulled out of a
+ * segment — but each shape keeps its own geometry:
  *
- *  - default (curve):    stays a smooth S-shaped cubic Bézier; the point only
- *                        shifts which way the bend bulges (never becomes a bow).
+ *  - default (curve):    stays a smooth S-shaped cubic Bézier; ONE point only
+ *                        (the bulge), so adding corners can't flatten the S.
  *  - smoothstep / step:  stay ORTHOGONAL polylines (horizontal + vertical
- *                        segments only); the point sets the step corner.
- *                        Rounded softens the corners, step keeps them sharp.
+ *                        segments only). Drag a faint "+" on a segment to
+ *                        pull a new corner out; every corner stays gridded.
  *  - straight:           no grip — nothing to adjust.
  *
- * The point is stored in flow coordinates in `data.bend.point`, so it
- * round-trips through drafts. Before the first drag a single virtual grip is
- * sampled from the rendered path; the grip snaps to the cursor from then on.
- * Double-click the grip to clear it. YAML export ignores this visual data.
+ * Anti-clutter rules (the whole point of "smart reveal"):
+ *   • nothing is shown when the edge is not selected
+ *   • the visible grips are small and semi-transparent
+ *   • "+" insert markers appear only while hovering a selected line
+ *   • hard cap of MAX_CORNERS corners; at the cap the markers disappear
+ *   • double-click a grip removes it (last one clears the whole bend)
+ *
+ * Points live in flow coordinates in `data.bend.points`, so they round-trip
+ * through drafts. `data.bend.point` (the previous single-point format) is
+ * still read for old drafts. YAML export ignores this visual data.
  */
+export const MAX_CORNERS = 4;
+
 export interface BendConfig {
+  points?: Waypoint[];
+  /** Legacy single-point format, honoured until the edge is edited. */
   point?: Waypoint;
-  /** Legacy parameters — honoured until a point is dragged. */
   curvature?: number;
   offset?: number;
   stepPosition?: number;
@@ -37,6 +46,12 @@ export interface AdjustableEdgeData extends Record<string, unknown> {
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
+}
+
+function bendPoints(bend: BendConfig): Waypoint[] {
+  if (Array.isArray(bend.points) && bend.points.length) return bend.points;
+  if (bend.point) return [bend.point];
+  return [];
 }
 
 type Props = EdgeProps & { data?: AdjustableEdgeData };
@@ -59,11 +74,9 @@ function curvedPath(
 }
 
 /**
- * Curve keeps its S-shaped cubic Bézier. The dragged point shifts both
- * control points by the same amount, so the curve still passes through the
- * point (t=0.5) but remains a smooth C-curve — never a single-arc bow. The
- * axial `off` term is preserved, which is what gives a `default` edge its
- * characteristic S inflection.
+ * Curve keeps its S-shaped cubic Bézier. The single point shifts both control
+ * points by 4/3 the offset so the curve's midpoint lands exactly on it while
+ * the axial `off` term preserves the characteristic S inflection.
  */
 function curvedThroughPoint(
   sx: number, sy: number, tx: number, ty: number,
@@ -73,26 +86,63 @@ function curvedThroughPoint(
   const off = span * curvature * 2;
   const dx = p.x - (sx + tx) / 2;
   const dy = p.y - (sy + ty) / 2;
-  // 4/3 makes the Bézier midpoint land exactly on p (see getPointAtLength(0.5)).
-  const k = 4 / 3;
+  const k = 4 / 3; // 0.75 * k = 1 ⇒ Bézier midpoint == p
   const [c1x, c1y, c2x, c2y] = vertical
     ? [sx + dx * k, sy + off + dy * k, tx + dx * k, ty - off + dy * k]
     : [sx + off + dx * k, sy + dy * k, tx - off + dx * k, ty + dy * k];
   return [`M${sx},${sy} C${c1x},${c1y} ${c2x},${c2y} ${tx},${ty}`, p.x, p.y];
 }
 
-/** Orthogonal polyline through a set of points; optional rounded corners. */
-function polylinePath(pts: Array<[number, number]>, radius: number): string {
-  const clean = pts.filter((pt, i) => i === 0
-    || Math.abs(pt[0] - pts[i - 1][0]) > 0.01 || Math.abs(pt[1] - pts[i - 1][1]) > 0.01);
-  if (clean.length < 2) return '';
-  if (radius <= 0 || clean.length < 3) {
-    return `M${clean[0][0]},${clean[0][1]}`
-      + clean.slice(1).map(q => ` L${q[0]},${q[1]}`).join('');
+/**
+ * Build the vertices of an orthogonal route through the given corners.
+ * Corners are sorted along the dominant axis so the line never doubles back.
+ * A short stub at the target makes the line enter the node handle cleanly.
+ */
+function orthogonalVertices(
+  sx: number, sy: number, tx: number, ty: number,
+  corners: Waypoint[], vertical: boolean, gap = 20,
+): Array<[number, number]> {
+  const dir = vertical ? (ty >= sy ? 1 : -1) : (tx >= sx ? 1 : -1);
+  const axis = (p: Waypoint) => vertical ? p.y : p.x;
+  const sorted = [...corners].sort((a, b) => dir * (axis(a) - axis(b)));
+  const pts: Array<[number, number]> = [[sx, sy]];
+  if (vertical) {
+    let cx = sx;
+    for (const p of sorted) {
+      pts.push([cx, p.y]);
+      pts.push([p.x, p.y]);
+      cx = p.x;
+    }
+    const stubY = ty - dir * gap;
+    pts.push([cx, stubY]);
+    pts.push([tx, stubY]);
+    pts.push([tx, ty]);
+  } else {
+    let cy = sy;
+    for (const p of sorted) {
+      pts.push([p.x, cy]);
+      pts.push([p.x, p.y]);
+      cy = p.y;
+    }
+    const stubX = tx - dir * gap;
+    pts.push([stubX, cy]);
+    pts.push([stubX, ty]);
+    pts.push([tx, ty]);
   }
-  let d = `M${clean[0][0]},${clean[0][1]}`;
-  for (let i = 1; i < clean.length - 1; i++) {
-    const prev = clean[i - 1], cur = clean[i], next = clean[i + 1];
+  return pts.filter((pt, i) => i === 0
+    || Math.abs(pt[0] - pts[i - 1][0]) > 0.01 || Math.abs(pt[1] - pts[i - 1][1]) > 0.01);
+}
+
+/** Orthogonal polyline through the vertices; optional rounded corners. */
+function polylinePath(pts: Array<[number, number]>, radius: number): string {
+  if (pts.length < 2) return '';
+  if (radius <= 0 || pts.length < 3) {
+    return `M${pts[0][0]},${pts[0][1]}`
+      + pts.slice(1).map(q => ` L${q[0]},${q[1]}`).join('');
+  }
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1], cur = pts[i], next = pts[i + 1];
     const d1 = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) || 1;
     const d2 = Math.hypot(next[0] - cur[0], next[1] - cur[1]) || 1;
     const r = Math.min(radius, d1 / 2, d2 / 2);
@@ -102,26 +152,8 @@ function polylinePath(pts: Array<[number, number]>, radius: number): string {
     const by = cur[1] + (next[1] - cur[1]) / d2 * r;
     d += ` L${ax},${ay} Q${cur[0]},${cur[1]} ${bx},${by}`;
   }
-  const last = clean[clean.length - 1];
+  const last = pts[pts.length - 1];
   return d + ` L${last[0]},${last[1]}`;
-}
-
-/**
- * Elbow / rounded edges keep their ORTHOGONAL geometry: every segment is
- * horizontal or vertical, and the flow exits/enters along the node handles.
- * The dragged point becomes the inner corner of a Z-shaped step. Only its
- * position is free — the segment directions are not, which is exactly what
- * distinguishes these shapes from the free-form curve.
- */
-function orthogonalThroughPoint(
-  sx: number, sy: number, tx: number, ty: number,
-  p: Waypoint, vertical: boolean, rounded: boolean,
-): [string, number, number] {
-  const gap = 20; // short stub so the line enters the target handle cleanly
-  const pts: Array<[number, number]> = vertical
-    ? [[sx, sy], [sx, p.y], [p.x, p.y], [p.x, ty - gap], [tx, ty - gap], [tx, ty]]
-    : [[sx, sy], [p.x, sy], [p.x, p.y], [tx - gap, p.y], [tx - gap, ty], [tx, ty]];
-  return [polylinePath(pts, rounded ? 12 : 0), p.x, p.y];
 }
 
 export default function AdjustableEdge({
@@ -131,40 +163,42 @@ export default function AdjustableEdge({
 }: Props) {
   const shape = getEdgeShape({ data });
   const adjustable = shape !== 'straight';
+  const elbow = shape === 'smoothstep' || shape === 'step';
   const bend: BendConfig = data?.bend || {};
-  const point = bend.point;
-
+  const corners = bendPoints(bend);
   const vertical = sourcePosition === Position.Top || sourcePosition === Position.Bottom;
-  let path: string, labelX: number, labelY: number;
+
+  const vertices = elbow
+    ? orthogonalVertices(sourceX, sourceY, targetX, targetY, corners, vertical)
+    : [];
+
+  let path: string;
   if (shape === 'straight') {
-    [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+    [path] = getStraightPath({ sourceX, sourceY, targetX, targetY });
   } else if (shape === 'default') {
     const curvature = clamp(bend.curvature ?? 0.25, 0.05, 1);
-    if (point) {
-      [path, labelX, labelY] = curvedThroughPoint(
-        sourceX, sourceY, targetX, targetY, point, curvature, vertical);
-    } else {
-      [path, labelX, labelY] = curvedPath(sourceX, sourceY, targetX, targetY, curvature, vertical);
-    }
-  } else if (point) {
-    [path, labelX, labelY] = orthogonalThroughPoint(
-      sourceX, sourceY, targetX, targetY, point, vertical, shape === 'smoothstep');
+    const p = corners[0];
+    [path] = p
+      ? curvedThroughPoint(sourceX, sourceY, targetX, targetY, p, curvature, vertical)
+      : curvedPath(sourceX, sourceY, targetX, targetY, curvature, vertical);
+  } else if (corners.length) {
+    path = polylinePath(vertices, shape === 'smoothstep' ? 12 : 0);
   } else {
     const offset = clamp(bend.offset ?? 20, 8, 120);
     const stepPosition = clamp(bend.stepPosition ?? 0.5, 0.1, 0.9);
-    [path, labelX, labelY] = getSmoothStepPath({
+    [path] = getSmoothStepPath({
       sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition,
       borderRadius: shape === 'smoothstep' ? Math.min(offset / 2, 20) : 0,
       offset, stepPosition,
     });
   }
 
-  // A real point is the grip. Otherwise sample one virtual grip from the
-  // rendered path so the first drag starts exactly on the line.
+  // Before the first drag, sample one virtual grip off the rendered path so
+  // the first gesture starts exactly on the line without changing its shape.
   const pathRef = useRef<SVGPathElement>(null);
   const [virtualPoint, setVirtualPoint] = useState<Waypoint | null>(null);
   useLayoutEffect(() => {
-    if (!selected || !adjustable || point) return;
+    if (!selected || !adjustable || corners.length) return;
     const el = pathRef.current;
     if (!el) return;
     try {
@@ -173,23 +207,58 @@ export default function AdjustableEdge({
       const p = el.getPointAtLength(len / 2);
       setVirtualPoint({ x: p.x, y: p.y });
     } catch { /* jsdom / non-SVG environment */ }
-  }, [selected, adjustable, point, path]);
-  const grip = point || virtualPoint;
+  }, [selected, adjustable, corners.length, path]);
 
-  // ── Grab: line body or the single grip ──
-  const grab = useCallback((e: React.PointerEvent) => {
-    if (e.button !== 0 || !adjustable) return;
+  const grips = corners.length ? corners : (virtualPoint ? [virtualPoint] : []);
+  const hasVirtual = corners.length === 0;
+
+  // Hover-driven reveal, with a short grace period so the cursor can travel
+  // from the line to a "+" marker without the markers vanishing mid-gesture.
+  const [hovered, setHovered] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showInserts = useCallback(() => {
+    if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; }
+    setHovered(true);
+  }, []);
+  const hideInserts = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setHovered(false), 180);
+  }, []);
+
+  // Candidate insertion points: midpoints of the long segments only, so tiny
+  // stubs near the handles never sprout a marker.
+  const insertAt: Array<{ x: number; y: number; index: number }> = [];
+  if (elbow && selected && hovered && corners.length < MAX_CORNERS && vertices.length >= 2) {
+    for (let i = 0; i < vertices.length - 1; i++) {
+      const a = vertices[i], b = vertices[i + 1];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 45) continue;
+      insertAt.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, index: i });
+    }
+  }
+
+  const emitGrab = (mode: 'move' | 'insert' | 'set', index?: number, e?: React.PointerEvent) => {
+    if (!e || e.button !== 0 || !adjustable) return;
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('wf-edge-grab', {
-      detail: { id, shape, clientX: e.clientX, clientY: e.clientY },
+      detail: { id, shape, clientX: e.clientX, clientY: e.clientY, mode, index },
     }));
-  }, [id, shape, adjustable]);
+  };
+
+  const onBodyDown = (e: React.PointerEvent) => {
+    // Curve has a single bulge: dragging the body moves it. Elbow pulls a new
+    // corner out at the cursor (subject to the cap in FlowCanvas).
+    emitGrab(elbow ? 'insert' : 'set', undefined, e);
+  };
 
   const clear = useCallback((e: React.MouseEvent) => {
-    if (!adjustable) return;
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('wf-edge-point-clear', { detail: { id } }));
-  }, [id, adjustable]);
+  }, [id]);
+
+  const deleteOne = useCallback((e: React.MouseEvent, index: number) => {
+    e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('wf-edge-point-delete', { detail: { id, index } }));
+  }, [id]);
 
   const at = (x: number, y: number): React.CSSProperties => ({
     transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
@@ -206,7 +275,7 @@ export default function AdjustableEdge({
         markerEnd={markerEnd}
         style={style as React.CSSProperties}
       />
-      {/* Wide transparent hit area: pressing anywhere on the line grabs it */}
+      {/* Wide transparent hit area: pressing the line starts the gesture */}
       <path
         d={path}
         fill="none"
@@ -214,21 +283,44 @@ export default function AdjustableEdge({
         strokeWidth={interactionWidth ?? 20}
         className="react-flow__edge-interaction"
         style={{ cursor: adjustable ? 'grab' : 'default', pointerEvents: 'stroke' }}
-        onPointerDown={grab}
+        onPointerDown={onBodyDown}
+        onPointerEnter={showInserts}
+        onPointerLeave={hideInserts}
       />
-      {selected && adjustable && grip && (
+      {selected && adjustable && (
         <EdgeLabelRenderer>
-          <div className="nodrag nopan absolute" style={{ ...at(grip.x, grip.y), zIndex: 1002 }}
-            title="拖到任意方向调整走线（保持线型特性）· 双击恢复默认">
-            <div
-              data-edge-grip={id}
-              onPointerDown={grab}
-              onDoubleClick={clear}
-              className="w-3 h-3 rounded-full cursor-grab active:cursor-grabbing
-                         bg-indigo-400 border-2 border-white shadow-[0_0_8px_rgba(129,140,248,0.9)]
-                         hover:bg-indigo-300 hover:scale-125 transition-transform"
-            />
-          </div>
+          {grips.map((p, i) => (
+            <div key={`g${i}`} className="nodrag nopan absolute"
+              style={{ ...at(p.x, p.y), zIndex: 1002 }}
+              onPointerEnter={showInserts}
+              onPointerLeave={hideInserts}
+              title={hasVirtual ? '拖到任意方向调整走线（保持线型特性）· 双击恢复默认'
+                : '拖动调整此拐点 · 双击删除该拐点'}>
+              <div
+                data-edge-grip={`${id}:${i}`}
+                onPointerDown={(e) => emitGrab('move', i, e)}
+                onDoubleClick={(e) => deleteOne(e, i)}
+                className="w-2.5 h-2.5 rounded-full cursor-grab active:cursor-grabbing
+                           bg-indigo-400/80 border-2 border-white/90 shadow-[0_0_6px_rgba(129,140,248,0.7)]
+                           hover:bg-indigo-300 hover:scale-125 transition-transform"
+              />
+            </div>
+          ))}
+          {insertAt.map((m) => (
+            <div key={`i${m.index}`} className="nodrag nopan absolute"
+              style={{ ...at(m.x, m.y), zIndex: 1001 }}
+              onPointerEnter={showInserts}
+              onPointerLeave={hideInserts}
+              title="拖出一个新拐点">
+              <div
+                data-edge-insert={`${id}:${m.index}`}
+                onPointerDown={(e) => emitGrab('insert', m.index, e)}
+                className="w-3.5 h-3.5 rounded-full flex items-center justify-center
+                           cursor-crosshair bg-gray-900/70 border border-indigo-400/70
+                           text-indigo-300 text-[11px] leading-none opacity-60 hover:opacity-100"
+              >+</div>
+            </div>
+          ))}
         </EdgeLabelRenderer>
       )}
     </>
