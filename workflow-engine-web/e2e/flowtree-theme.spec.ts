@@ -65,3 +65,27 @@ test('switching theme repaints the same flow tree live', async ({ page }) => {
   expect(lum(light.cardBg)).toBeGreaterThan(lum(dark.cardBg) + 100);
   expect(lum(light.nameInk)).toBeLessThan(lum(dark.nameInk) - 100);
 });
+
+test('blueprint accents: emerald handles and uppercase category tags', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Flow Tree' }).click();
+  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+
+  // Connection dots are emerald in dark theme (green channel dominates).
+  const handleBg = await page.locator('.ft-handle').first()
+    .evaluate((el: any) => getComputedStyle(el).backgroundColor);
+  const [, g, b] = handleBg.match(/[\d.]+/g)!.map(Number);
+  expect(g).toBeGreaterThan(b + 60); // #2ff59b → g=245, b=155
+
+  // Every card carries a blueprint-style uppercase category tag.
+  await expect(page.getByText('TRIGGER', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('USER TASK', { exact: true }).first()).toBeVisible();
+
+  // Light theme keeps the emerald handles (darker shade for white surface).
+  await page.locator('[data-theme-toggle]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const lightHandle = await page.locator('.ft-handle').first()
+    .evaluate((el: any) => getComputedStyle(el).backgroundColor);
+  const [, lg, lb] = lightHandle.match(/[\d.]+/g)!.map(Number);
+  expect(lg).toBeGreaterThan(lb + 30); // #059669 → g=150, b=105
+});

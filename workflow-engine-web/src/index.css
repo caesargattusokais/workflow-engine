@@ -76,7 +76,9 @@
     --ft-line-soft: #6d8dae;
     --ft-line-alert: #a98297;
     --ft-flow: #cfe0f2;
-    --ft-handle: #475569;
+    --ft-handle: #2ff59b;             /* blueprint emerald connection dots */
+    --ft-handle-ring: rgba(47,245,155,0.22);
+    --ft-active-border: #2ff59b;      /* active node gets an emerald hairline */
     --ft-card-shadow: 0 10px 30px rgba(59,130,246,0.22);
     --ft-card-shadow-idle: 0 6px 18px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.25);
   }
@@ -144,7 +146,9 @@
     --ft-line-soft: #a8c2dd;
     --ft-line-alert: #c3a7bb;
     --ft-flow: #ffffff;
-    --ft-handle: #cbd5e1;
+    --ft-handle: #059669;             /* blueprint emerald, darker for white surface */
+    --ft-handle-ring: rgba(5,150,105,0.18);
+    --ft-active-border: #10b981;
     --ft-card-shadow: 0 10px 30px rgba(59,130,246,0.22);
     --ft-card-shadow-idle: 0 6px 18px rgba(15,23,42,0.07), 0 1px 3px rgba(15,23,42,0.05);
   }
@@ -285,7 +289,10 @@
   fill: var(--ft-ink) !important;
 }
 .ft-controls .react-flow__controls-button:hover { background: var(--ft-hover) !important; }
-.ft-handle { background: var(--ft-handle) !important; }
+.ft-handle {
+  background: var(--ft-handle) !important;
+  box-shadow: 0 0 0 2px var(--ft-handle-ring) !important;
+}
 .ft-draft-hover:hover { background: var(--ft-hover); }
 
 /* ─────────────────────────────────────────────────────────────────────

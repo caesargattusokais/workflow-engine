@@ -15,19 +15,26 @@ import { useT } from '../i18n';
  * what the node is and who owns it.
  */
 
-type Meta = { icon: LucideIcon; tint: string; compact: boolean; labelKey: keyof ReturnType<typeof useT>['t']['nodes'] };
+type Meta = {
+  icon: LucideIcon;
+  tint: string;
+  compact: boolean;
+  labelKey: keyof ReturnType<typeof useT>['t']['nodes'];
+  /** Blueprint-style uppercase category tag (TRIGGER / TASK / GATEWAY …). */
+  tag: string;
+};
 
 const META: Record<string, Meta> = {
-  startEvent:        { icon: Play,       tint: '#22c55e', compact: true,  labelKey: 'startEvent' },
-  endEvent:          { icon: Square,     tint: '#ef4444', compact: true,  labelKey: 'endEvent' },
-  userTask:          { icon: UserRound,  tint: '#3b82f6', compact: false, labelKey: 'userTask' },
-  serviceTask:       { icon: Cog,        tint: '#0ea5e9', compact: false, labelKey: 'serviceTask' },
-  exclusiveGateway:  { icon: GitBranch,  tint: '#f59e0b', compact: true,  labelKey: 'exclusiveGateway' },
-  parallelGateway:   { icon: GitFork,    tint: '#8b5cf6', compact: true,  labelKey: 'parallelGateway' },
-  inclusiveGateway:  { icon: GitMerge,   tint: '#c084fc', compact: true,  labelKey: 'inclusiveGateway' },
-  timer:             { icon: Timer,      tint: '#f97316', compact: true,  labelKey: 'timer' },
-  callActivity:      { icon: Boxes,      tint: '#6366f1', compact: false, labelKey: 'callActivity' },
-  aiTask:            { icon: Sparkles,   tint: '#ec4899', compact: false, labelKey: 'aiTask' },
+  startEvent:        { icon: Play,       tint: '#22c55e', compact: true,  labelKey: 'startEvent',        tag: 'TRIGGER' },
+  endEvent:          { icon: Square,     tint: '#ef4444', compact: true,  labelKey: 'endEvent',          tag: 'END' },
+  userTask:          { icon: UserRound,  tint: '#3b82f6', compact: false, labelKey: 'userTask',          tag: 'USER TASK' },
+  serviceTask:       { icon: Cog,        tint: '#0ea5e9', compact: false, labelKey: 'serviceTask',       tag: 'SERVICE' },
+  exclusiveGateway:  { icon: GitBranch,  tint: '#f59e0b', compact: true,  labelKey: 'exclusiveGateway',  tag: 'GATEWAY' },
+  parallelGateway:   { icon: GitFork,    tint: '#8b5cf6', compact: true,  labelKey: 'parallelGateway',   tag: 'PARALLEL' },
+  inclusiveGateway:  { icon: GitMerge,   tint: '#c084fc', compact: true,  labelKey: 'inclusiveGateway',  tag: 'INCLUSIVE' },
+  timer:             { icon: Timer,      tint: '#f97316', compact: true,  labelKey: 'timer',             tag: 'TIMER' },
+  callActivity:      { icon: Boxes,      tint: '#6366f1', compact: false, labelKey: 'callActivity',      tag: 'SUBFLOW' },
+  aiTask:            { icon: Sparkles,   tint: '#ec4899', compact: false, labelKey: 'aiTask',            tag: 'AI AGENT' },
 };
 
 // Deterministic pastel palette for assignee initials — no external avatars.
@@ -66,7 +73,8 @@ function assignees(value: unknown): string[] {
 
 export default function FlowNodeCard({ data, type }: NodeProps) {
   const { t } = useT();
-  const meta = META[(type as string) || ''] || { icon: UserRound, tint: '#64748b', compact: false, labelKey: 'userTask' as const };
+  const meta = META[(type as string) || '']
+    || { icon: UserRound, tint: '#64748b', compact: false, labelKey: 'userTask' as const, tag: 'TASK' };
   const Icon = meta.icon;
   const name = (data.name as string) || (t.nodes[meta.labelKey] as string) || (type as string);
   const people = assignees(data.assignee ?? data.assignees ?? data.candidateGroups);
@@ -83,7 +91,11 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
         className="ft-handle !w-1.5 !h-1.5 !border-0" />
       <div
         className="rounded-xl border transition-shadow"
-        style={{ background: 'var(--ft-card)', borderColor: 'var(--ft-card-border)', boxShadow: cardShadow, minWidth: meta.compact ? 132 : 190, maxWidth: 230 }}
+        style={{
+          background: 'var(--ft-card)',
+          borderColor: active ? 'var(--ft-active-border)' : 'var(--ft-card-border)',
+          boxShadow: cardShadow, minWidth: meta.compact ? 132 : 190, maxWidth: 230,
+        }}
       >
         {/* faint tinted top strip — just enough to hint the node type */}
         <div className="h-[2px] rounded-t-xl" style={{ background: `linear-gradient(90deg, ${meta.tint}bb, ${meta.tint}18)` }} />
@@ -94,7 +106,10 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
               style={{ background: `${meta.tint}1f`, color: meta.tint }}>
               <Icon size={12} strokeWidth={2.2} />
             </span>
-            <span className="text-[11px] font-medium truncate max-w-[104px]" style={{ color: 'var(--ft-ink-strong)' }}>{name}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-medium truncate max-w-[104px]" style={{ color: 'var(--ft-ink-strong)' }}>{name}</span>
+              <span className="block text-[8px] font-semibold tracking-wide mt-0.5" style={{ color: meta.tint }}>{meta.tag}</span>
+            </span>
           </div>
         ) : (
           <div className="px-3 py-2.5">
@@ -122,18 +137,18 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
               </div>
             )}
 
-            {/* type tag — the reference's little coloured "Tech-Stack" pill */}
+            {/* category tag — blueprint-style uppercase label, tinted */}
             <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-              <span className="text-[9px] font-medium px-1.5 py-0.5 rounded"
-                style={{ background: `${meta.tint}14`, color: meta.tint }}>
-                {t.nodes[meta.labelKey] as string}
+              <span className="text-[8.5px] font-bold tracking-[.08em] px-1.5 py-0.5 rounded"
+                style={{ background: `${meta.tint}1f`, color: meta.tint }}>
+                {meta.tag}
               </span>
               {status && (
                 <span className="text-[9px] font-medium px-1.5 py-0.5 rounded" style={{ background: 'var(--ft-pill)', color: 'var(--ft-ink)' }}>
                   {status}
                 </span>
               )}
-              {active && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" title="active" />}
+              {active && <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--ft-handle)' }} title="active" />}
             </div>
           </div>
         )}
