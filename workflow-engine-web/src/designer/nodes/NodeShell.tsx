@@ -21,11 +21,11 @@ export default function NodeShell({ data, icon, tint, kind, sub }: {
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-2 !h-2 !border-0"
-        style={{ background: tint, boxShadow: '0 0 0 2px var(--node-ring)' }}
+        className="!w-2.5 !h-2.5 !border-0"
+        style={{ background: 'var(--wf-handle)', boxShadow: '0 0 0 3px var(--wf-handle-ring)' }}
       />
       <div
-        className="node-card min-w-[148px] rounded-xl overflow-hidden"
+        className="node-card min-w-[176px] rounded-xl overflow-hidden"
         style={{
           background: `linear-gradient(135deg, ${tint}1c 0%, var(--node-sheen) 45%, transparent 100%), var(--node-bg)`,
           border: `1px solid ${tint}66`,
@@ -33,30 +33,38 @@ export default function NodeShell({ data, icon, tint, kind, sub }: {
           boxShadow: 'var(--node-shadow, inset 0 1px 0 rgba(255,255,255,0.09), 0 10px 26px rgba(0,0,0,0.45))',
         }}
       >
-        {/* top accent — a thin, type-coloured bar */}
-        <div style={{ height: 2, background: `linear-gradient(90deg, ${tint} 0%, ${tint}22 100%)` }} />
+        {/* top accent — same 3px type-coloured strip as the flow tree */}
+        <div style={{ height: 3, background: `linear-gradient(90deg, ${tint} 0%, ${tint}22 100%)` }} />
         <div className="px-3 py-2.5 flex items-center gap-2.5">
           <span
-            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 [&>svg]:!w-[18px] [&>svg]:!h-[18px]"
             style={{ backgroundColor: `${tint}22`, color: tint, boxShadow: `inset 0 1px 0 ${tint}33` }}
           >
             {icon}
           </span>
           <div className="min-w-0">
-            <div className="text-[13px] text-gray-50 font-semibold truncate max-w-[128px]">
+            {/* Theme ink, NOT hard-coded white: light-theme cards are white. */}
+            <div className="text-[13px] font-semibold truncate max-w-[128px]" style={{ color: 'var(--node-ink)' }}>
               {data.name as string || kind}
             </div>
-            <div className="text-[10px] mt-0.5 font-mono truncate max-w-[128px]" style={{ color: `${tint}cc` }}>
+            <div className="text-[10px] mt-0.5 font-mono truncate max-w-[128px]" style={{ color: 'var(--ink-3)' }}>
               {sub || kind}
             </div>
           </div>
+        </div>
+        {/* Blueprint-style uppercase category tag, matching the flow tree */}
+        <div className="px-3 pb-2">
+          <span className="text-[9px] font-bold tracking-[.1em] px-1.5 py-0.5 rounded"
+            style={{ background: `${tint}1f`, color: 'var(--node-ink)' }}>
+            {(kind || 'NODE').toUpperCase()}
+          </span>
         </div>
       </div>
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-2 !h-2 !border-0"
-        style={{ background: tint, boxShadow: '0 0 0 2px var(--node-ring)' }}
+        className="!w-2.5 !h-2.5 !border-0"
+        style={{ background: 'var(--wf-handle)', boxShadow: '0 0 0 3px var(--wf-handle-ring)' }}
       />
     </div>
   );

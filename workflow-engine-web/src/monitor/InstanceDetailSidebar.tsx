@@ -75,17 +75,17 @@ export default function InstanceDetailSidebar({ inst, nodeNames, history }: {
       </div>
 
       {/* AI copilot: explain the current state and suggest recovery steps */}
-      <div className="bg-gradient-to-b from-purple-500/[0.07] to-transparent
+      <div className="wf-ai-panel bg-gradient-to-b from-purple-500/[0.07] to-transparent
                       border border-purple-500/25 rounded-lg p-3 mb-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="flex items-center gap-1.5 text-purple-300 font-medium text-[11px]">
+          <span className="wf-ai-title flex items-center gap-1.5 text-purple-300 font-medium text-[11px]">
             <Sparkles size={12} strokeWidth={2.2} />
             {t.monitor.aiCopilot}
           </span>
           <button
             onClick={analyze}
             disabled={analyzing}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-purple-600/20 hover:bg-purple-600/35
+            className="wf-ai-btn flex items-center gap-1 px-2 py-1 rounded-md bg-purple-600/20 hover:bg-purple-600/35
                        border border-purple-500/30 text-purple-200 text-[10px] font-medium
                        disabled:opacity-50 transition-colors"
           >
@@ -94,13 +94,13 @@ export default function InstanceDetailSidebar({ inst, nodeNames, history }: {
           </button>
         </div>
         {analyzing && (
-          <div className="flex items-center gap-1.5 text-purple-400/80 text-[11px] py-1">
+          <div className="wf-ai-hint flex items-center gap-1.5 text-purple-400/80 text-[11px] py-1">
             <Loader2 size={11} className="animate-spin" />
             {t.monitor.aiAnalyzing}
           </div>
         )}
         {error && !analyzing && (
-          <div className="text-red-300/90 text-[11px] break-words leading-relaxed">
+          <div className="wf-ai-error text-red-300/90 text-[11px] break-words leading-relaxed">
             <div className="flex items-center gap-1.5 font-medium mb-0.5"><AlertCircle size={12} /> {t.monitor.aiFailed}</div>
             <div className="text-[10px] opacity-75">{error}</div>
           </div>

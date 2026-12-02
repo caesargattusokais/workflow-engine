@@ -1,20 +1,10 @@
 import { useRef, useEffect, useMemo, memo } from 'react';
-import { ReactFlow, Background, BackgroundVariant, MarkerType, type Node, type Edge } from '@xyflow/react';
+import { ReactFlow, Background, BackgroundVariant, type Node, type Edge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { nodeTypes } from '../designer/nodes';
+import { getEdgeStyle, getEdgeMarker } from '../designer/edgeStyles';
 import { useT } from '../i18n';
 import EmptyStateArt from '../components/EmptyStateArt';
-
-function edgeStyle(edgeType?: string) {
-  switch (edgeType) {
-    case 'result': return { stroke: '#22c55e', strokeWidth: 2 };
-    case 'exception': return { stroke: '#ef4444', strokeWidth: 2, strokeDasharray: '5,5' };
-    case 'timeout': return { stroke: '#f97316', strokeWidth: 2, strokeDasharray: '5,5' };
-    case 'conditional': return { stroke: '#e5a50a', strokeWidth: 2 };
-    case 'default': return { stroke: '#8b94a8', strokeWidth: 2, strokeDasharray: '3,3' };
-    default: return { stroke: '#7d879c', strokeWidth: 2 };
-  }
-}
 
 /** Memoized — avoids re-render when parent state (defGroups) changes but nodes/edges/error stay the same. */
 export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node[], edges: Edge[], error?: string }) {
@@ -44,15 +34,16 @@ export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node
     return () => cancelAnimationFrame(raf);
   }, [nodesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const safeEdges = useMemo(() => edges.map(e => ({
-    ...e,
-    style: edgeStyle((e.data as any)?.edgeType),
-    markerEnd: e.markerEnd === 'arrowclosed'
-      ? { type: MarkerType.ArrowClosed, color: edgeStyle((e.data as any)?.edgeType).stroke as string }
-      : e.markerEnd
-      ? { type: MarkerType.ArrowClosed, color: '#7d879c' }
-      : undefined,
-  })), [edges]);
+  // Same semantic edge language as the designer — one source of truth so the
+  // monitor flow cannot drift (colour, width, dash and 18px arrow all shared).
+  const safeEdges = useMemo(() => edges.map(e => {
+    const type = (e.data as any)?.edgeType;
+    return {
+      ...e,
+      style: getEdgeStyle(type),
+      markerEnd: e.markerEnd ? getEdgeMarker(type) : undefined,
+    };
+  }), [edges]);
 
   // Memoize safeNodes — only rebuild when nodes reference changes
   const safeNodes = useMemo(() => nodes.map(n => ({
@@ -61,7 +52,7 @@ export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node
     position: { x: n.position?.x ?? 200, y: n.position?.y ?? 50 },
     data: n.data || {},
     style: n.data?.active
-      ? { border: '2px solid #5e6ad2', boxShadow: '0 0 16px rgba(94,106,210,0.45)' }
+      ? { border: '2px solid var(--wf-handle)', boxShadow: '0 0 18px var(--wf-handle-ring)' }
       : n.data?.status === 'done' ? { opacity: 0.4 } : {}
   })), [nodes]);
 
@@ -93,7 +84,7 @@ export default memo(function InstanceFlow({ nodes, edges, error }: { nodes: Node
       <ReactFlow nodes={safeNodes} edges={safeEdges} nodeTypes={nodeTypes}
         onInit={(rf: any) => { rfRef.current = rf; }}
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}>
-        <Background variant={BackgroundVariant.Dots} color="#384159" gap={22} size={1.3} />
+        <Background variant={BackgroundVariant.Dots} color="var(--canvas-dot)" gap={22} size={1.3} />
       </ReactFlow>
     </div>
   );

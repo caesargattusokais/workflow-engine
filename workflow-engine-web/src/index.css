@@ -45,7 +45,10 @@
     --node-ring: #171c27;
     --node-ink: #f2f5f9;
     --node-sheen: rgba(255,255,255,0.03);
-    --node-shadow: inset 0 1px 0 rgba(255,255,255,0.09), 0 10px 26px rgba(0,0,0,0.45);
+    --node-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 14px 34px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.3);
+    /* Shared emerald connection language (designer + monitor + flow tree) */
+    --wf-handle: #2ff59b;
+    --wf-handle-ring: rgba(47,245,155,0.22);
     --metric-gradient: linear-gradient(180deg, #ffffff 0%, #b8c0cf 100%);
     --card-top-hi: rgba(255,255,255,0.05);
     --card-shadow: 0 1px 2px rgba(0,0,0,0.2);
@@ -116,7 +119,10 @@
     --node-ring: #f4f7fb;
     --node-ink: #1e293b;
     --node-sheen: rgba(15,23,42,0.015);
-    --node-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 6px 18px rgba(15,23,42,0.10);
+    --node-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 10px 26px rgba(15,23,42,0.16), 0 2px 6px rgba(15,23,42,0.08);
+    /* Emerald, darkened for a white card surface */
+    --wf-handle: #059669;
+    --wf-handle-ring: rgba(5,150,105,0.18);
     --metric-gradient: linear-gradient(180deg, #1e293b 0%, #475569 100%);
     --card-top-hi: rgba(255,255,255,0.9);
     --card-shadow: 0 1px 3px rgba(15,23,42,0.08);
@@ -271,7 +277,7 @@
 .react-flow__attribution { background: transparent !important; opacity: 0.35; }
 /* Selected node: crisp accent ring instead of the browser default. */
 .react-flow__node.selected .node-card {
-  outline: 2px solid #8288f0 !important;
+  outline: 2px solid var(--wf-handle) !important;
   outline-offset: 2px;
 }
 /* Dot-grid dots should stay subtle but visible, in both themes.
@@ -862,3 +868,16 @@ html[data-theme='light'] .auth-lang-toggle button.active {
   color: #ffffff; background: #2563eb;
 }
 html[data-theme='light'] .auth-lang-toggle button.active:hover { background: #1d4ed8; }
+
+/* Monitor AI copilot panel: Tailwind's fixed purple-200/300 ink is unreadable
+   on the light-theme sidebar. Re-anchor it to purple-700 on purple-100. */
+html[data-theme='light'] .wf-ai-panel { border-color: #ddd6fe !important; }
+html[data-theme='light'] .wf-ai-title { color: #7c3aed !important; }
+html[data-theme='light'] .wf-ai-btn {
+  color: #6d28d9 !important;
+  background: #ede9fe !important;
+  border-color: #c4b5fd !important;
+}
+html[data-theme='light'] .wf-ai-btn:hover { background: #ddd6fe !important; }
+html[data-theme='light'] .wf-ai-hint { color: #6d28d9 !important; }
+html[data-theme='light'] .wf-ai-error { color: #b91c1c !important; }

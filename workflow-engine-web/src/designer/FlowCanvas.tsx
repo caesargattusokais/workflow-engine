@@ -393,7 +393,7 @@ export default function FlowCanvas({ nodes, edges, onNodesChange, onEdgesChange,
         }}
         style={{ background: 'transparent' }}
       >
-        <Background variant={BackgroundVariant.Dots} color="#384159" gap={22} size={1.3} />
+        <Background variant={BackgroundVariant.Dots} color="var(--canvas-dot)" gap={22} size={1.3} />
       </ReactFlow>
 
       {/* ── Empty canvas hint (does not block dragging) ─── */}

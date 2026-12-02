@@ -18,12 +18,12 @@ export interface EdgeStyleDef {
 }
 
 export const EDGE_STYLES: Record<EdgeType, EdgeStyleDef> = {
-  direct:     { stroke: '#7d8ba3', strokeWidth: 2, label: 'Direct',     labelZh: '顺序' },
-  conditional:{ stroke: '#f5b301', strokeWidth: 2.2, label: 'Condition',labelZh: '条件' },
-  default:    { stroke: '#9aa4b8', strokeWidth: 2, strokeDasharray: '3,3', label: 'Default', labelZh: '默认' },
-  result:     { stroke: '#34d17a', strokeWidth: 2.2, label: 'Result',    labelZh: '结果' },
-  exception:  { stroke: '#f2555a', strokeWidth: 2.2, strokeDasharray: '5,4', label: 'Exception', labelZh: '异常' },
-  timeout:    { stroke: '#ff8a3d', strokeWidth: 2.2, strokeDasharray: '6,4', label: 'Timeout',  labelZh: '超时' },
+  direct:     { stroke: '#7d8ba3', strokeWidth: 2.6, label: 'Direct',     labelZh: '顺序' },
+  conditional:{ stroke: '#f5b301', strokeWidth: 2.8, label: 'Condition',labelZh: '条件' },
+  default:    { stroke: '#9aa4b8', strokeWidth: 2.6, strokeDasharray: '3,3', label: 'Default', labelZh: '默认' },
+  result:     { stroke: '#34d17a', strokeWidth: 2.8, label: 'Result',    labelZh: '结果' },
+  exception:  { stroke: '#f2555a', strokeWidth: 2.8, strokeDasharray: '5,4', label: 'Exception', labelZh: '异常' },
+  timeout:    { stroke: '#ff8a3d', strokeWidth: 2.8, strokeDasharray: '6,4', label: 'Timeout',  labelZh: '超时' },
 };
 
 export function getEdgeStyle(type?: string) {
@@ -37,7 +37,7 @@ export function getEdgeStyle(type?: string) {
 }
 
 export function getEdgeMarker(type?: string) {
-  return { type: MarkerType.ArrowClosed, color: getEdgeStyle(type).stroke, width: 16, height: 16 };
+  return { type: MarkerType.ArrowClosed, color: getEdgeStyle(type).stroke, width: 18, height: 18 };
 }
 
 /** Return a copy of `edge` whose style + arrow always match its semantic type. */
