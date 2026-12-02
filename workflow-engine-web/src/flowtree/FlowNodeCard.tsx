@@ -94,32 +94,32 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
         style={{
           background: 'var(--ft-card)',
           borderColor: active ? 'var(--ft-active-border)' : 'var(--ft-card-border)',
-          boxShadow: cardShadow, minWidth: meta.compact ? 132 : 190, maxWidth: 230,
+          boxShadow: cardShadow, minWidth: meta.compact ? 148 : 210, maxWidth: 250,
         }}
       >
-        {/* faint tinted top strip — just enough to hint the node type */}
-        <div className="h-[2px] rounded-t-xl" style={{ background: `linear-gradient(90deg, ${meta.tint}bb, ${meta.tint}18)` }} />
+        {/* tinted top strip — a clear category cue */}
+        <div className="h-[3px] rounded-t-xl" style={{ background: `linear-gradient(90deg, ${meta.tint}, ${meta.tint}22)` }} />
 
         {meta.compact ? (
           <div className="px-2.5 py-1.5 flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
-              style={{ background: `${meta.tint}1f`, color: meta.tint }}>
-              <Icon size={12} strokeWidth={2.2} />
+            <span className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
+              style={{ background: `${meta.tint}26`, color: meta.tint }}>
+              <Icon size={15} strokeWidth={2.2} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-medium truncate max-w-[104px]" style={{ color: 'var(--ft-ink-strong)' }}>{name}</span>
-              <span className="block text-[8px] font-semibold tracking-wide mt-0.5" style={{ color: meta.tint }}>{meta.tag}</span>
+              <span className="block text-[12px] font-semibold truncate max-w-[112px]" style={{ color: 'var(--ft-ink-strong)' }}>{name}</span>
+              <span className="block text-[8.5px] font-bold tracking-wide mt-0.5" style={{ color: meta.tint }}>{meta.tag}</span>
             </span>
           </div>
         ) : (
           <div className="px-3 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: `${meta.tint}1f`, color: meta.tint }}>
-                <Icon size={14} strokeWidth={2.2} />
+              <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: `${meta.tint}26`, color: meta.tint }}>
+                <Icon size={17} strokeWidth={2.2} />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[12px] font-semibold truncate" style={{ color: 'var(--ft-ink-strong)' }} title={name}>{name}</div>
+                <div className="text-[13px] font-semibold truncate" style={{ color: 'var(--ft-ink-strong)' }} title={name}>{name}</div>
                 <div className="text-[9.5px] mt-0.5 font-mono truncate" style={{ color: 'var(--ft-ink-muted)' }}>
                   {t.nodes[meta.labelKey] as string}
                 </div>
@@ -139,8 +139,8 @@ export default function FlowNodeCard({ data, type }: NodeProps) {
 
             {/* category tag — blueprint-style uppercase label, tinted */}
             <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-              <span className="text-[8.5px] font-bold tracking-[.08em] px-1.5 py-0.5 rounded"
-                style={{ background: `${meta.tint}1f`, color: meta.tint }}>
+              <span className="text-[9.5px] font-bold tracking-[.08em] px-2 py-0.5 rounded"
+                style={{ background: `${meta.tint}26`, color: meta.tint }}>
                 {meta.tag}
               </span>
               {status && (

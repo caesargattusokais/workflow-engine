@@ -72,15 +72,15 @@
     --ft-dot-off: #475569;
     --ft-dot: #334155;
     --ft-pill: rgba(255,255,255,0.07);
-    --ft-line-solid: #5b7fa6;
+    --ft-line-solid: #7aa8d4;
     --ft-line-soft: #6d8dae;
-    --ft-line-alert: #a98297;
-    --ft-flow: #cfe0f2;
+    --ft-line-alert: #c99aae;
+    --ft-flow: #dbeafe;
     --ft-handle: #2ff59b;             /* blueprint emerald connection dots */
     --ft-handle-ring: rgba(47,245,155,0.22);
     --ft-active-border: #2ff59b;      /* active node gets an emerald hairline */
-    --ft-card-shadow: 0 10px 30px rgba(59,130,246,0.22);
-    --ft-card-shadow-idle: 0 6px 18px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.25);
+    --ft-card-shadow: 0 12px 36px rgba(59,130,246,0.32), 0 0 0 1px rgba(47,245,155,0.18);
+    --ft-card-shadow-idle: 0 10px 26px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.3);
   }
 
   html[data-theme='light'] {
@@ -142,15 +142,15 @@
     --ft-dot-off: #cbd5e1;
     --ft-dot: #d3dce8;
     --ft-pill: #f1f5f9;
-    --ft-line-solid: #93b4d6;
-    --ft-line-soft: #a8c2dd;
-    --ft-line-alert: #c3a7bb;
+    --ft-line-solid: #5b8fbf;
+    --ft-line-soft: #7ea6c8;
+    --ft-line-alert: #b5859c;
     --ft-flow: #ffffff;
     --ft-handle: #059669;             /* blueprint emerald, darker for white surface */
     --ft-handle-ring: rgba(5,150,105,0.18);
     --ft-active-border: #10b981;
-    --ft-card-shadow: 0 10px 30px rgba(59,130,246,0.22);
-    --ft-card-shadow-idle: 0 6px 18px rgba(15,23,42,0.07), 0 1px 3px rgba(15,23,42,0.05);
+    --ft-card-shadow: 0 12px 36px rgba(37,99,235,0.26), 0 0 0 1px rgba(16,185,129,0.2);
+    --ft-card-shadow-idle: 0 10px 26px rgba(15,23,42,0.14), 0 2px 6px rgba(15,23,42,0.08);
   }
 
   html, body, #root { height: 100%; }

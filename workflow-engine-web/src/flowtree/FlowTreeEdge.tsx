@@ -50,12 +50,12 @@ export default function FlowTreeEdge({
   const showLabel = !!label && typeof label === 'string';
   return (
     <>
-      {/* hairline base */}
+      {/* solid base — now a confident stroke, not a hairline */}
       <BaseEdge id={id} path={path} markerEnd={markerEnd}
-        style={{ stroke: look.stroke, strokeWidth: 1.25, strokeDasharray: look.dash }} />
-      {/* animated flow overlay — a faint moving dash on top of the line */}
+        style={{ stroke: look.stroke, strokeWidth: 2.2, strokeDasharray: look.dash }} />
+      {/* animated flow overlay — a moving dash riding on top of the line */}
       <path d={path} fill="none" pointerEvents="none"
-        className="ft-flow" style={{ stroke: 'var(--ft-flow)', strokeWidth: 1.6, strokeDasharray: '2 12', opacity: 0.85 }} />
+        className="ft-flow" style={{ stroke: 'var(--ft-flow)', strokeWidth: 2.4, strokeDasharray: '3 14', opacity: 0.95 }} />
       {showLabel && (
         <EdgeLabelRenderer>
           <div className="absolute px-1.5 py-0.5 rounded text-[9px] ft-edge-label shadow-sm"

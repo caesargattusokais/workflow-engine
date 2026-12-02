@@ -52,7 +52,7 @@ test('flow tree restores the pale palette in light theme', async ({ page }) => {
   // White card, dark ink — the original look preserved exactly.
   expect(lum(p.cardBg)).toBeGreaterThan(240);
   expect(lum(p.nameInk)).toBeLessThan(100);
-  expect(p.edgeStroke).toBe('rgb(147, 180, 214)'); // #93b4d6
+  expect(p.edgeStroke).toBe('rgb(91, 143, 191)'); // #5b8fbf — deepened blue
 });
 
 test('switching theme repaints the same flow tree live', async ({ page }) => {
@@ -76,6 +76,11 @@ test('blueprint accents: emerald handles and uppercase category tags', async ({ 
     .evaluate((el: any) => getComputedStyle(el).backgroundColor);
   const [, g, b] = handleBg.match(/[\d.]+/g)!.map(Number);
   expect(g).toBeGreaterThan(b + 60); // #2ff59b → g=245, b=155
+
+  // Edges are now a confident 2.2px stroke, not a hairline.
+  const edgeWidth = await page.locator('.react-flow__edge path.react-flow__edge-path').first()
+    .evaluate((el: any) => parseFloat(getComputedStyle(el).strokeWidth));
+  expect(edgeWidth).toBeGreaterThanOrEqual(2);
 
   // Every card carries a blueprint-style uppercase category tag.
   await expect(page.getByText('TRIGGER', { exact: true }).first()).toBeVisible();

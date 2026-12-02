@@ -70,7 +70,7 @@ export default function FlowTreePage() {
         type: 'flowtree',
         label: (e.data?.expr || e.label || '') as string,
         data: { edgeType: e.data?.edgeType, edgeShape: e.data?.edgeShape },
-        markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ft-line-solid)', width: 14, height: 14 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ft-line-solid)', width: 18, height: 18 },
         selectable: false,
       }));
       setNodes(ns);
